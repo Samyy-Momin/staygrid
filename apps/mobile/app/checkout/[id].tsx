@@ -9,6 +9,7 @@ import { WebView } from "react-native-webview";
 import { useThemeColors } from "../../lib/theme-colors";
 import { StayGridTextField, StayGridTextArea } from "../../components/ui/StayGridTextField";
 import { mixpanel } from "../../lib/mixpanel";
+import { RatingPill } from "../../components/ui/RatingPill";
 
 export default function CheckoutScreen() {
   const params = useLocalSearchParams();
@@ -295,7 +296,7 @@ export default function CheckoutScreen() {
         <View className="w-24 h-24 bg-success/15 rounded-full items-center justify-center mb-4 border border-success/30">
           <CheckCircle2 size={56} color="#10B981" />
         </View>
-        <Text className="text-3xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-1 text-center">
+        <Text className="text-3xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-1 text-center">
           🎉 Congratulations!
         </Text>
         <Text className="text-lg font-[Inter_700Bold] text-success mb-4 text-center">
@@ -304,7 +305,7 @@ export default function CheckoutScreen() {
         
         {/* Booking Summary Box */}
         <View className="w-full bg-surface dark:bg-surface p-5 rounded-3xl border border-border dark:border-border mb-6 shadow-sm">
-          <Text className="text-lg font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-1" numberOfLines={1}>
+          <Text className="text-lg font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-1" numberOfLines={1}>
             {farmhouse?.title || "StayGrid Farmhouse"}
           </Text>
           <Text className="text-xs text-text-muted font-[Inter_500Medium] mb-4">
@@ -384,9 +385,9 @@ export default function CheckoutScreen() {
     <SafeAreaView className="flex-1 bg-surface dark:bg-surface">
       <View className="px-6 py-4 flex-row items-center border-b border-border dark:border-border">
         <TouchableOpacity onPress={() => router.back()} className="mr-4 p-2 -ml-2 rounded-full bg-surface dark:bg-surface">
-          <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold]">←</Text>
+          <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold]">←</Text>
         </TouchableOpacity>
-        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface">Confirm & Pay</Text>
+        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">Confirm & Pay</Text>
       </View>
 
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 140, paddingHorizontal: 24, paddingTop: 16 }} showsVerticalScrollIndicator={false}>
@@ -398,25 +399,22 @@ export default function CheckoutScreen() {
             resizeMode="cover" 
           />
           <View className="ml-4 flex-1">
-            <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface mb-1" numberOfLines={1}>{farmhouse?.title}</Text>
+            <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-1" numberOfLines={1}>{farmhouse?.title}</Text>
             <Text className="text-xs text-text-muted font-[Inter_500Medium] mb-2">{farmhouse?.city || "Bhiwandi, Maharashtra"}</Text>
-            <View className="flex-row items-center">
-              <Star size={14} color="#f59e0b" fill="#f59e0b" />
-              <Text className="text-xs font-[Inter_700Bold] text-text-primary dark:text-surface ml-1">4.9 (12 reviews)</Text>
-            </View>
+            <RatingPill rating={farmhouse?.avgRating} count={farmhouse?.reviewCount} variant="plain" />
           </View>
         </View>
 
         {/* Stay Summary Card */}
-        <Text className="text-lg font-[Inter_600SemiBold] text-text-primary dark:text-surface mb-4">Your Trip</Text>
+        <Text className="text-lg font-[Inter_600SemiBold] text-text-primary dark:text-text-primary mb-4">Your Trip</Text>
         
         <View className="bg-surface dark:bg-surface rounded-3xl p-4 mb-4 border border-border dark:border-border shadow-sm">
           <View className="flex-row items-center justify-between mb-3 pb-3 border-b border-border dark:border-border">
             <View className="flex-row items-center">
               <Calendar size={18} color="#0066CC" />
-              <Text className="font-[Inter_600SemiBold] text-text-primary dark:text-surface ml-2">Dates</Text>
+              <Text className="font-[Inter_600SemiBold] text-text-primary dark:text-text-primary ml-2">Dates</Text>
             </View>
-            <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface">
+            <Text className="font-[Inter_700Bold] text-text-primary dark:text-text-primary">
               {formatDate(start as string)} - {formatDate(end as string)}
             </Text>
           </View>
@@ -424,9 +422,9 @@ export default function CheckoutScreen() {
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center">
               <Calendar size={18} color="#0066CC" />
-              <Text className="font-[Inter_600SemiBold] text-text-primary dark:text-surface ml-2">Check-in Slot</Text>
+              <Text className="font-[Inter_600SemiBold] text-text-primary dark:text-text-primary ml-2">Check-in Slot</Text>
             </View>
-            <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface">
+            <Text className="font-[Inter_700Bold] text-text-primary dark:text-text-primary">
               {time || "10:00 AM"}
             </Text>
           </View>
@@ -437,7 +435,7 @@ export default function CheckoutScreen() {
           <View className="flex-row justify-between items-center mb-4">
             <View className="flex-row items-center">
               <Users size={18} color="#0066CC" style={{ marginRight: 8 }} />
-              <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-base">Guests</Text>
+              <Text className="font-[Inter_700Bold] text-text-primary dark:text-text-primary text-base">Guests</Text>
             </View>
             <TouchableOpacity 
               onPress={() => router.push(`/checkout/guests?farmhouseId=${id}&start=${start}&end=${end}&type=${type}&time=${time}&adults=${guestCount}&children=0`)}
@@ -455,7 +453,7 @@ export default function CheckoutScreen() {
               >
                 <Minus size={20} color="#FFFFFF" strokeWidth={2.5} />
               </TouchableOpacity>
-              <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface px-2">{guestCount}</Text>
+              <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary px-2">{guestCount}</Text>
               <TouchableOpacity 
                 className="w-12 h-12 rounded-full bg-[#0066CC] items-center justify-center shadow-md ml-3"
                 onPress={() => setGuestCount(guestCount + 1)}
@@ -476,7 +474,7 @@ export default function CheckoutScreen() {
           </View>
         </View>
 
-        <Text className="text-lg font-[Inter_600SemiBold] text-text-primary dark:text-surface mb-3">Contact Details</Text>
+        <Text className="text-lg font-[Inter_600SemiBold] text-text-primary dark:text-text-primary mb-3">Contact Details</Text>
         
         <View className="space-y-3 mb-4">
           <StayGridTextField
@@ -495,18 +493,18 @@ export default function CheckoutScreen() {
             onChangeText={setPhone}
             keyboardType="phone-pad"
             prefix={
-              <Text className="text-base text-text-primary dark:text-surface font-[Inter_500Medium] mr-1">
+              <Text className="text-base text-text-primary dark:text-text-primary font-[Inter_500Medium] mr-1">
                 +91
               </Text>
             }
           />
         </View>
 
-        <Text className="text-lg font-[Inter_600SemiBold] text-text-primary dark:text-surface mb-4">Price Details</Text>
+        <Text className="text-lg font-[Inter_600SemiBold] text-text-primary dark:text-text-primary mb-4">Price Details</Text>
         
         <View className="flex-row justify-between mb-3">
           <Text className="text-text-muted font-[Inter_400Regular]">₹{subtotalAmount.toLocaleString('en-IN')} X 1 Booking</Text>
-          <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold]">₹{subtotalAmount.toLocaleString('en-IN')}</Text>
+          <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold]">₹{subtotalAmount.toLocaleString('en-IN')}</Text>
         </View>
         {parsedExtraFee > 0 && (
           <View className="flex-row justify-between mb-3">
@@ -518,13 +516,13 @@ export default function CheckoutScreen() {
         <View className="h-px w-full bg-border dark:bg-border my-3" />
         
         <View className="flex-row justify-between items-center mb-3">
-          <Text className="text-text-primary dark:text-surface font-[Inter_700Bold] text-base">Total Amount</Text>
-          <Text className="text-text-primary dark:text-surface font-[Inter_800ExtraBold] text-lg">₹{displayTotalAmount.toLocaleString('en-IN')}</Text>
+          <Text className="text-text-primary dark:text-text-primary font-[Inter_700Bold] text-base">Total Amount</Text>
+          <Text className="text-text-primary dark:text-text-primary font-[Inter_800ExtraBold] text-lg">₹{displayTotalAmount.toLocaleString('en-IN')}</Text>
         </View>
 
         <View className="bg-surface dark:bg-border/40 p-4 rounded-2xl mb-6 border border-border dark:border-border">
           <View className="flex-row justify-between items-center pb-2 border-b border-border/60">
-            <Text className="text-text-primary dark:text-surface font-[Inter_700Bold] text-sm">Token Amount (Pay Now)</Text>
+            <Text className="text-text-primary dark:text-text-primary font-[Inter_700Bold] text-sm">Token Amount (Pay Now)</Text>
             <Text className="text-[#0066CC] font-[Inter_800ExtraBold] text-base">₹{tokenAmount.toLocaleString('en-IN')}</Text>
           </View>
           <View className="flex-row justify-between items-center pt-2">
@@ -566,7 +564,7 @@ export default function CheckoutScreen() {
           onPress={handleSaveForLater}
           disabled={bookingLoading}
         >
-          <Text className="text-text-primary dark:text-surface font-[Inter_700Bold] text-sm">Save for Later</Text>
+          <Text className="text-text-primary dark:text-text-primary font-[Inter_700Bold] text-sm">Save for Later</Text>
         </TouchableOpacity>
 
         <TouchableOpacity 

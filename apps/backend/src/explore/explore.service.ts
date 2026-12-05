@@ -20,6 +20,7 @@ export class ExploreService {
             id: true,
             title: true,
             city: true,
+            price12Hours: true,
             price24Hours: true,
             photos: true,
           },
@@ -97,7 +98,9 @@ export class ExploreService {
             data: {
               type,
               mediaUrl,
-              thumbnailUrl: item.thumbnail_url || mediaUrl,
+              // Never store a video file as the "thumbnail": an image can't draw it.
+              // Without a poster the app falls back to the farmhouse photo.
+              thumbnailUrl: item.thumbnail_url || (isVideo ? null : mediaUrl),
               instagramPostUrl: item.permalink,
               caption: item.caption || null,
               viewCount: item.like_count || 0,

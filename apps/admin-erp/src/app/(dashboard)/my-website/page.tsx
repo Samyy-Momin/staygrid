@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, ExternalLink, Inbox, Phone, Share2 } from "lucide-react";
+import { Copy, ExternalLink, Inbox, Palette, Phone, Share2 } from "lucide-react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -80,7 +80,7 @@ function SiteCard({ site }: { site: MySite }) {
           {site.status === "ACTIVE" ? (
             <>
               <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-accent-primary font-medium break-all">
-                <ExternalLink className="h-4 w-4 shrink-0" />{url.replace("https://", "")}
+                <ExternalLink className="h-4 w-4 shrink-0" />{url.replace(/^https?:\/\//, "")}
               </a>
               <div className="grid grid-cols-3 gap-2">
                 <Button className="h-12" onClick={share}><Share2 className="h-5 w-5 mr-1" />Share</Button>
@@ -106,6 +106,12 @@ function SiteCard({ site }: { site: MySite }) {
               {site.plan ? `${rupees(site.plan.monthlyPrice)}/month · ` : ""}Paid till {formatDate(site.paidUntil)}
             </span>
           </div>
+
+          <Link href={`/websites/${site.id}/builder`} className="block pt-1">
+            <Button className="w-full bg-accent-primary/10 hover:bg-accent-primary/20 text-accent-primary border border-accent-primary/30 font-bold">
+              <Palette className="h-4 w-4 mr-2" /> Open Visual Website Builder (Elementor style)
+            </Button>
+          </Link>
         </div>
       </div>
 

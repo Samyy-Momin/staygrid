@@ -45,7 +45,7 @@ export function BookForm({ subdomain, maxGuests }: { subdomain: string; maxGuest
       </label>
       {state && !state.ok && <p className="text-red-600 text-sm">{state.message}</p>}
       <button disabled={pending} className="w-full h-14 rounded-xl bg-brand text-white text-lg font-semibold disabled:opacity-60 hover:bg-brand-dark">
-        {pending ? "Sending..." : "Send booking request"}
+        {pending ? "Sending..." : "Send request"}
       </button>
       <p className="text-xs text-ink-muted text-center">No payment now. The owner will call you to confirm.</p>
     </form>

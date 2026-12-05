@@ -30,6 +30,11 @@ export default function NewFarmhousePage() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [step, setStep] = useState(1);
+  const [createdFarmhouse, setCreatedFarmhouse] = useState<{ id: string; title: string } | null>(null);
+  const [showWebsiteModal, setShowWebsiteModal] = useState(false);
+  const [subdomainInput, setSubdomainInput] = useState("");
+  const [creatingWebsite, setCreatingWebsite] = useState(false);
+  const [websiteError, setWebsiteError] = useState("");
   
   const { data: session } = authClient.useSession();
   const isSystemAdmin = String((session?.user as any)?.role).toUpperCase() !== "OWNER";
@@ -230,7 +235,7 @@ export default function NewFarmhousePage() {
     }
 
     try {
-      await api.post("/farmhouses", {
+      const res = await api.post("/farmhouses", {
         title: formData.title,
         price12Hours: priceCheck.price12Hours!,
         price24Hours: priceCheck.price24Hours!,
@@ -299,10 +304,19 @@ export default function NewFarmhousePage() {
         photos: formData.photos,
       });
 
+      const created = res.data?.farmhouse || res.data;
       queryClient.invalidateQueries({ queryKey: ["farmhouses"] });
       queryClient.invalidateQueries({ queryKey: ["owner-farmhouses-check"] });
-      router.refresh();
-      router.push("/farmhouses");
+
+      const slug = (created?.title || formData.title)
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z0-9]/g, "")
+        .slice(0, 40);
+
+      setCreatedFarmhouse(created || { id: "", title: formData.title });
+      setSubdomainInput(slug.length >= 3 ? slug : `stay${slug}`.padEnd(4, "0"));
+      setShowWebsiteModal(true);
     } catch (err: any) {
       setError(err.response?.data?.message || "Failed to create farmhouse");
     } finally {
@@ -764,6 +778,87 @@ export default function NewFarmhousePage() {
           </div>
         </div>
       </form>
+
+      {/* Post-Creation Website Prompt Modal */}
+      {showWebsiteModal && createdFarmhouse && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-surface border border-border rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 bg-emerald-500/10 text-emerald-500 rounded-2xl flex items-center justify-center mx-auto mb-2">
+                <CheckCircle2 className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl font-bold text-primary">Farmhouse Created Successfully! 🎉</h2>
+              <p className="text-muted text-sm">
+                <strong>{createdFarmhouse.title}</strong> is now created.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-accent-primary/5 border border-accent-primary/20 space-y-3">
+              <h3 className="text-sm font-bold text-accent-primary flex items-center gap-2">
+                🌐 Create Website Landing Page?
+              </h3>
+              <p className="text-xs text-muted leading-relaxed">
+                Give this farmhouse its own branded landing page for direct bookings. You can customize the content, photos, and tagline anytime in the website editor.
+              </p>
+
+              <div>
+                <label className="text-xs font-semibold text-primary block mb-1">
+                  Subdomain:
+                </label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={subdomainInput}
+                    onChange={(e) => setSubdomainInput(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                    placeholder="e.g. mishafarmhouse"
+                    className="font-mono text-xs"
+                  />
+                  <span className="text-xs text-muted whitespace-nowrap">.{process.env.NEXT_PUBLIC_SITES_ROOT_DOMAIN || "staygridbhiwandi.com"}</span>
+                </div>
+              </div>
+
+              {websiteError && (
+                <p className="text-xs text-danger font-medium">{websiteError}</p>
+              )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2 pt-2">
+              <Button
+                variant="outline"
+                className="flex-1 order-2 sm:order-1 text-xs"
+                onClick={() => {
+                  setShowWebsiteModal(false);
+                  router.push("/farmhouses");
+                }}
+              >
+                Create It Later
+              </Button>
+              <Button
+                className="flex-1 order-1 sm:order-2 bg-accent-primary hover:bg-accent-primary/90 text-white font-semibold text-xs"
+                disabled={creatingWebsite || !subdomainInput.trim()}
+                onClick={async () => {
+                  setCreatingWebsite(true);
+                  setWebsiteError("");
+                  try {
+                    const webRes = await api.post("/websites", {
+                      farmhouseId: createdFarmhouse.id,
+                      subdomain: subdomainInput.trim(),
+                    });
+                    const siteId = webRes.data?.id;
+                    setShowWebsiteModal(false);
+                    router.push(siteId ? `/websites/${siteId}/builder` : "/websites");
+                  } catch (e: any) {
+                    setWebsiteError(e.response?.data?.message || "Failed to create website. Subdomain might be taken.");
+                  } finally {
+                    setCreatingWebsite(false);
+                  }
+                }}
+              >
+                {creatingWebsite ? "Creating..." : "✨ Create Website Landing Page"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -68,7 +68,7 @@ export function LocationPickerModal({
                 <MapPin size={22} color="#0066CC" />
               </View>
               <View>
-                <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
+                <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">
                   Select Destination
                 </Text>
                 <Text className="text-xs text-text-muted font-[Inter_500Medium]">
@@ -85,7 +85,7 @@ export function LocationPickerModal({
           <View className="flex-row items-center bg-surface dark:bg-border/60 px-4 py-3 rounded-2xl border border-border dark:border-border mb-4">
             <Search size={18} color={colors.textMuted} style={{ marginRight: 8 }} />
             <TextInput
-              className="flex-1 text-sm font-[Inter_600SemiBold] text-text-primary dark:text-surface"
+              className="flex-1 text-sm font-[Inter_600SemiBold] text-text-primary dark:text-text-primary"
               style={[inputStyles.native, { color: colors.textPrimary }]}
               placeholder="Search Bhiwandi, Mahapoli, Lonavala..."
               placeholderTextColor={colors.textMuted}
@@ -132,7 +132,7 @@ export function LocationPickerModal({
                     </View>
                     <View>
                       <Text className={`font-[Inter_800ExtraBold] text-base ${
-                        isSelected ? "text-[#0066CC]" : "text-text-primary dark:text-surface"
+                        isSelected ? "text-[#0066CC]" : "text-text-primary dark:text-text-primary"
                       }`}>
                         {item.name}
                       </Text>

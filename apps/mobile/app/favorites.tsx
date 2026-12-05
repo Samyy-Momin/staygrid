@@ -34,9 +34,9 @@ export default function FavoritesScreen() {
  <SafeAreaView className="flex-1 bg-surface dark:bg-surface">
  <View className="px-6 py-4 flex-row items-center border-b border-border dark:border-border">
  <TouchableOpacity onPress={() => router.back()} className="mr-4 p-2 -ml-2 rounded-full bg-surface dark:bg-surface">
- <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold]">←</Text>
+ <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold]">←</Text>
  </TouchableOpacity>
- <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface">Favorites</Text>
+ <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">Favorites</Text>
  </View>
 
  {loading ? (
@@ -48,7 +48,7 @@ export default function FavoritesScreen() {
  <View className="w-24 h-24 bg-surface dark:bg-surface rounded-full items-center justify-center mb-6">
  <Heart size={40} color="#f43f5e" />
  </View>
- <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-2 text-center">
+ <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-2 text-center">
  No favorites yet
  </Text>
  <Text className="text-text-muted font-[Inter_400Regular] text-center mb-8 px-4">
@@ -83,7 +83,7 @@ export default function FavoritesScreen() {
  </TouchableOpacity>
  </View>
  <View className="p-4">
- <Text className="font-[Inter_700Bold] text-base text-text-primary dark:text-surface">{item.title}</Text>
+ <Text className="font-[Inter_700Bold] text-base text-text-primary dark:text-text-primary">{item.title}</Text>
  <Text className="text-sm text-text-muted dark:text-text-muted mt-1">{item.city || 'Unknown Location'}</Text>
  </View>
  </TouchableOpacity>

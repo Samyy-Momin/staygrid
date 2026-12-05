@@ -85,7 +85,7 @@ export default function SearchScreen() {
             value={query}
             onChangeText={setQuery}
             autoFocus
-            className="flex-1 text-sm font-[Inter_600SemiBold] text-text-primary dark:text-surface"
+            className="flex-1 text-sm font-[Inter_600SemiBold] text-text-primary dark:text-text-primary"
             style={[inputStyles.native, { color: colors.textPrimary }]}
           />
           {query.length > 0 && (
@@ -115,7 +115,7 @@ export default function SearchScreen() {
                   }`}
                 >
                   <IconComp size={14} color={isSelected ? "#FFFFFF" : colors.textMuted} style={{ marginRight: 6 }} />
-                  <Text className={`font-[Inter_700Bold] text-xs ${isSelected ? 'text-white' : 'text-text-primary dark:text-surface'}`}>
+                  <Text className={`font-[Inter_700Bold] text-xs ${isSelected ? 'text-white' : 'text-text-primary dark:text-text-primary'}`}>
                     {cat.name}
                   </Text>
                 </TouchableOpacity>
@@ -127,7 +127,7 @@ export default function SearchScreen() {
         {/* Filtered Farmhouse Results List */}
         <View className="px-5 pt-4">
           <View className="flex-row justify-between items-center mb-4">
-            <Text className="text-lg font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
+            <Text className="text-lg font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">
               {loading ? "Searching..." : `${farmhouses.length} Farmhouses Found`}
             </Text>
           </View>
@@ -140,7 +140,7 @@ export default function SearchScreen() {
           ) : farmhouses.length === 0 ? (
             <View className="items-center justify-center py-16">
               <SearchIcon size={40} color={colors.textMuted} className="mb-3" />
-              <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface mb-1">No Farmhouses Found</Text>
+              <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-1">No Farmhouses Found</Text>
               <Text className="text-xs text-text-muted text-center font-[Inter_500Medium] max-w-[260px]">
                 No properties matched your search criteria. Try selecting another category or location.
               </Text>
@@ -170,7 +170,7 @@ export default function SearchScreen() {
                   </View>
                 </View>
                 <View className="p-4">
-                  <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-1" numberOfLines={1}>
+                  <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-1" numberOfLines={1}>
                     {item.title}
                   </Text>
                   <View className="flex-row items-center mb-3">

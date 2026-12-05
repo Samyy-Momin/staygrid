@@ -62,22 +62,14 @@ export class BookingsService {
 
     const checkIn = new Date(createBookingDto.checkIn);
     const checkOut = new Date(createBookingDto.checkOut);
-    const durationHours = (checkOut.getTime() - checkIn.getTime()) / 3_600_000;
-    const durationDays = Math.ceil(durationHours / 24);
-
-    if (durationHours <= 0)
-      throw new BadRequestException('Check-out must be after check-in');
-
-    const bookingType = createBookingDto.bookingType || (durationHours <= 12 ? '12H' : durationHours <= 24 ? '24H' : 'CUSTOM');
-    if (!['12H', '24H', 'CUSTOM'].includes(bookingType)) {
-      throw new BadRequestException('Booking type must be 12H, 24H, or CUSTOM');
-    }
-    if ((bookingType === '12H' && durationHours > 12.5) || (bookingType === '24H' && durationHours > 24.5)) {
-      throw new BadRequestException('Selected duration does not match the booking type');
-    }
-    if (bookingType === 'CUSTOM' && durationHours <= 24) {
-      throw new BadRequestException('Custom stays must be longer than 24 hours');
-    }
+    const { totalAmount, tokenPaid } = await this.priceStay(
+      farmhouse,
+      checkIn,
+      checkOut,
+      createBookingDto.bookingType,
+      createBookingDto.adults,
+      createBookingDto.children,
+    );
 
     // Time-based Overlap Check (Excludes SAVED and abandoned PENDING_PAYMENT older than 15 min)
     const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
@@ -95,41 +87,6 @@ export class BookingsService {
     if (existingPending?.razorpayOrderId) {
       return { ...existingPending, razorpayKeyId: this.configService.get<string>('RAZORPAY_KEY_ID') };
     }
-
-    // Check for date-based pricing overrides
-    const checkInDate = istDay(checkIn);
-    const pricingOverride = await this.prisma.pricingOverride.findUnique({
-      where: { farmhouseId_date: { farmhouseId: farmhouse.id, date: checkInDate } },
-    });
-
-    const isWeekend = checkInDate.getUTCDay() === 0 || checkInDate.getUTCDay() === 6;
-    const default12H = isWeekend ? (farmhouse.weekendPrice12Hours || farmhouse.price12Hours) : farmhouse.price12Hours;
-    const default24H = isWeekend ? (farmhouse.weekendPrice24Hours || farmhouse.price24Hours) : farmhouse.price24Hours;
-
-    const price12H = pricingOverride?.price12Hours ?? default12H;
-    const price24H = pricingOverride?.price24Hours ?? default24H;
-
-    let totalAmount: number;
-    if (bookingType === '12H') {
-      totalAmount = price12H;
-    } else {
-      totalAmount = (bookingType === 'CUSTOM' ? durationDays : 1) * price24H;
-    }
-
-    const guestCount = createBookingDto.adults + createBookingDto.children;
-    const includedGuests = farmhouse.capacity;
-    const maxGuests = farmhouse.maxIncludedGuests ?? farmhouse.capacity;
-    if (maxGuests > 0 && guestCount > maxGuests) {
-      throw new BadRequestException(`This farmhouse allows up to ${maxGuests} guests`);
-    }
-    const extraGuestFee = Math.max(0, guestCount - includedGuests) * (farmhouse.extraGuestFee || 0);
-    totalAmount += extraGuestFee;
-
-    // Token: 50% for 12H/24H, 100% for CUSTOM
-    const configuredToken = Number(farmhouse.tokenAmount || 0);
-    const tokenPaid = bookingType === 'CUSTOM'
-      ? totalAmount
-      : Math.min(totalAmount, configuredToken > 0 ? configuredToken : Math.round(totalAmount * 0.5));
 
     // Serialize booking creation per farmhouse so simultaneous checkout requests
     // cannot both pass the overlap check and reserve the same slot.
@@ -200,6 +157,231 @@ export class BookingsService {
       });
       throw new ServiceUnavailableException('Could not create a secure payment order. Please try again.');
     }
+  }
+
+  /**
+   * Single source of truth for what a stay costs. Used by createBooking and by
+   * the public quote endpoint, so the app always shows what will be charged.
+   */
+  private async priceStay(
+    farmhouse: any,
+    checkIn: Date,
+    checkOut: Date,
+    requestedType: string | undefined,
+    adults: number,
+    children: number,
+  ) {
+    if (isNaN(checkIn.getTime()) || isNaN(checkOut.getTime())) {
+      throw new BadRequestException('Valid check-in and check-out are required');
+    }
+    const durationHours = (checkOut.getTime() - checkIn.getTime()) / 3_600_000;
+    const durationDays = Math.ceil(durationHours / 24);
+
+    if (durationHours <= 0)
+      throw new BadRequestException('Check-out must be after check-in');
+
+    const bookingType = requestedType || (durationHours <= 12 ? '12H' : durationHours <= 24 ? '24H' : 'CUSTOM');
+    if (!['12H', '24H', 'CUSTOM'].includes(bookingType)) {
+      throw new BadRequestException('Booking type must be 12H, 24H, or CUSTOM');
+    }
+    if ((bookingType === '12H' && durationHours > 12.5) || (bookingType === '24H' && durationHours > 24.5)) {
+      throw new BadRequestException('Selected duration does not match the booking type');
+    }
+    if (bookingType === 'CUSTOM' && durationHours <= 24) {
+      throw new BadRequestException('Custom stays must be longer than 24 hours');
+    }
+
+    // Check for date-based pricing overrides
+    const checkInDate = istDay(checkIn);
+    const pricingOverride = await this.prisma.pricingOverride.findUnique({
+      where: { farmhouseId_date: { farmhouseId: farmhouse.id, date: checkInDate } },
+    });
+
+    const isWeekend = checkInDate.getUTCDay() === 0 || checkInDate.getUTCDay() === 6;
+    const default12H = isWeekend ? (farmhouse.weekendPrice12Hours || farmhouse.price12Hours) : farmhouse.price12Hours;
+    const default24H = isWeekend ? (farmhouse.weekendPrice24Hours || farmhouse.price24Hours) : farmhouse.price24Hours;
+
+    const price12H = pricingOverride?.price12Hours ?? default12H;
+    const price24H = pricingOverride?.price24Hours ?? default24H;
+
+    const nights = bookingType === 'CUSTOM' ? durationDays : bookingType === '24H' ? 1 : 0;
+    const basePrice = bookingType === '12H' ? price12H : (bookingType === 'CUSTOM' ? durationDays : 1) * price24H;
+
+    const guestCount = (Number(adults) || 0) + (Number(children) || 0);
+    const includedGuests = farmhouse.capacity;
+    const maxGuests = farmhouse.maxIncludedGuests ?? farmhouse.capacity;
+    if (maxGuests > 0 && guestCount > maxGuests) {
+      throw new BadRequestException(`This farmhouse allows up to ${maxGuests} guests`);
+    }
+    const extraGuests = Math.max(0, guestCount - includedGuests);
+    const extraGuestFee = extraGuests * (farmhouse.extraGuestFee || 0);
+    const totalAmount = basePrice + extraGuestFee;
+
+    // Token: configured flat token (or 50%) for 12H/24H, 100% for CUSTOM
+    const configuredToken = Number(farmhouse.tokenAmount || 0);
+    const tokenPaid = bookingType === 'CUSTOM'
+      ? totalAmount
+      : Math.min(totalAmount, configuredToken > 0 ? configuredToken : Math.round(totalAmount * 0.5));
+
+    return {
+      bookingType,
+      basePrice,
+      nights,
+      guestCount,
+      includedGuests,
+      maxGuests,
+      extraGuests,
+      extraGuestFeePerGuest: farmhouse.extraGuestFee || 0,
+      extraGuestFee,
+      totalAmount,
+      tokenPaid,
+      remainingDue: Math.max(0, totalAmount - tokenPaid),
+      priceOverridden: !!pricingOverride,
+    };
+  }
+
+  /** Public price preview: no booking is created and nothing is held. */
+  async quote(input: { farmhouseId: string; checkIn: string; checkOut: string; bookingType?: string; adults?: number; children?: number }) {
+    if (!input?.farmhouseId) throw new BadRequestException('farmhouseId is required');
+    const farmhouse = await this.prisma.farmhouse.findUnique({ where: { id: input.farmhouseId } });
+    if (!farmhouse) throw new NotFoundException('Farmhouse not found');
+    return this.priceStay(
+      farmhouse,
+      new Date(input.checkIn),
+      new Date(input.checkOut),
+      input.bookingType,
+      Number(input.adults ?? 1),
+      Number(input.children ?? 0),
+    );
+  }
+
+  /**
+   * Day-by-day calendar for the booking screen (India time).
+   * Each day reports its own 12h / 24h price (weekend rates and owner
+   * overrides applied) and whether the day slot (10 AM-10 PM) and the night
+   * slot (10 PM-10 AM next day) are still free.
+   */
+  async getCalendar(farmhouseId: string, from?: string, daysParam?: number) {
+    if (!farmhouseId) throw new BadRequestException('farmhouseId is required');
+    const farmhouse = await this.prisma.farmhouse.findUnique({ where: { id: farmhouseId } });
+    if (!farmhouse) throw new NotFoundException('Farmhouse not found');
+
+    const days = Math.min(Math.max(Number(daysParam) || 60, 1), 180);
+    const startDay = istDay(from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : new Date());
+    const IST = 330 * 60 * 1000;
+    const HOUR = 3_600_000;
+    const DAY = 24 * HOUR;
+    // `day` is an India calendar day stored as 00:00 UTC; return that day's hh:00 IST.
+    const at = (day: Date, hour: number) => new Date(day.getTime() + hour * HOUR - IST);
+    const rangeStart = at(startDay, 0);
+    const rangeEnd = at(new Date(startDay.getTime() + days * DAY), 12);
+    const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
+
+    const [bookings, blocked, overrides] = await Promise.all([
+      this.prisma.booking.findMany({
+        where: {
+          farmhouseId,
+          OR: [{ status: 'CONFIRMED' }, { status: 'PENDING_PAYMENT', createdAt: { gte: fifteenMinsAgo } }],
+          checkIn: { lt: rangeEnd },
+          checkOut: { gt: rangeStart },
+        },
+        select: { checkIn: true, checkOut: true },
+      }),
+      this.prisma.blockedDateRange.findMany({
+        where: { farmhouseId, startDate: { lt: rangeEnd }, endDate: { gt: rangeStart } },
+        select: { startDate: true, endDate: true },
+      }),
+      this.prisma.pricingOverride.findMany({
+        where: { farmhouseId, date: { gte: startDay, lt: new Date(startDay.getTime() + days * DAY) } },
+      }),
+    ]);
+
+    const busy: [number, number][] = [
+      ...bookings.map((b): [number, number] => [b.checkIn.getTime(), b.checkOut.getTime()]),
+      ...blocked.map((b): [number, number] => [b.startDate.getTime(), b.endDate.getTime()]),
+    ];
+    const overlaps = (a: Date, b: Date) => busy.some(([s, e]) => s < b.getTime() && e > a.getTime());
+    const overrideByDay = new Map<string, any>(overrides.map((o: any) => [istDay(o.date).toISOString().slice(0, 10), o]));
+    const nowMs = Date.now();
+
+    const result: any[] = [];
+    for (let i = 0; i < days; i++) {
+      const day = new Date(startDay.getTime() + i * DAY);
+      const date = day.toISOString().slice(0, 10);
+      const dow = day.getUTCDay();
+      const isWeekend = dow === 0 || dow === 6;
+      const o = overrideByDay.get(date);
+      const price12 = o?.price12Hours ?? (isWeekend ? farmhouse.weekendPrice12Hours || farmhouse.price12Hours : farmhouse.price12Hours);
+      const price24 = o?.price24Hours ?? (isWeekend ? farmhouse.weekendPrice24Hours || farmhouse.price24Hours : farmhouse.price24Hours);
+      const dayStart = at(day, 10);
+      const nightStart = at(day, 22);
+      const dayFree = dayStart.getTime() > nowMs && !overlaps(dayStart, nightStart);
+      const nightFree = nightStart.getTime() > nowMs && !overlaps(nightStart, at(day, 34));
+      result.push({
+        date,
+        isWeekend,
+        price12Hours: price12 || 0,
+        price24Hours: price24 || 0,
+        priceOverridden: !!o,
+        day: dayFree ? 'free' : 'booked',
+        night: nightFree ? 'free' : 'booked',
+        status: dayFree && nightFree ? 'free' : dayFree || nightFree ? 'partial' : 'full',
+      });
+    }
+    return { farmhouseId, from: startDay.toISOString().slice(0, 10), days: result };
+  }
+
+  /**
+   * Batch availability for listing cards: for each farmhouse, which of the
+   * next `days` days still have a free day slot and/or night slot (India time).
+   */
+  async getOpenDays(farmhouseIds: string[], from?: string, daysParam?: number) {
+    const ids = [...new Set(farmhouseIds.filter(Boolean))].slice(0, 60);
+    if (ids.length === 0) return {};
+    const days = Math.min(Math.max(Number(daysParam) || 3, 1), 14);
+    const startDay = istDay(from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : new Date());
+    const IST = 330 * 60 * 1000;
+    const HOUR = 3_600_000;
+    const DAY = 24 * HOUR;
+    const at = (day: Date, hour: number) => day.getTime() + hour * HOUR - IST;
+    const rangeStart = new Date(at(startDay, 0));
+    const rangeEnd = new Date(at(new Date(startDay.getTime() + days * DAY), 12));
+    const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000);
+
+    const [bookings, blocked] = await Promise.all([
+      this.prisma.booking.findMany({
+        where: {
+          farmhouseId: { in: ids },
+          OR: [{ status: 'CONFIRMED' }, { status: 'PENDING_PAYMENT', createdAt: { gte: fifteenMinsAgo } }],
+          checkIn: { lt: rangeEnd },
+          checkOut: { gt: rangeStart },
+        },
+        select: { farmhouseId: true, checkIn: true, checkOut: true },
+      }),
+      this.prisma.blockedDateRange.findMany({
+        where: { farmhouseId: { in: ids }, startDate: { lt: rangeEnd }, endDate: { gt: rangeStart } },
+        select: { farmhouseId: true, startDate: true, endDate: true },
+      }),
+    ]);
+
+    const nowMs = Date.now();
+    const out: Record<string, { date: string; day: boolean; night: boolean }[]> = {};
+    for (const id of ids) {
+      const busy: [number, number][] = [
+        ...bookings.filter((b) => b.farmhouseId === id).map((b): [number, number] => [b.checkIn.getTime(), b.checkOut.getTime()]),
+        ...blocked.filter((b) => b.farmhouseId === id).map((b): [number, number] => [b.startDate.getTime(), b.endDate.getTime()]),
+      ];
+      const free = (a: number, b: number) => a > nowMs && !busy.some(([s, e]) => s < b && e > a);
+      out[id] = Array.from({ length: days }, (_, i) => {
+        const day = new Date(startDay.getTime() + i * DAY);
+        return {
+          date: day.toISOString().slice(0, 10),
+          day: free(at(day, 10), at(day, 22)),
+          night: free(at(day, 22), at(day, 34)),
+        };
+      });
+    }
+    return out;
   }
 
   async verifyPayment(verifyDto: VerifyPaymentDto) {

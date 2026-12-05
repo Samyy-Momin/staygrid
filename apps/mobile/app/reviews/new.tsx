@@ -111,7 +111,7 @@ export default function NewReviewScreen() {
         <View className="w-24 h-24 bg-success/15 rounded-full items-center justify-center mb-4 border border-success/30">
           <CheckCircle2 size={56} color="#10B981" />
         </View>
-        <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-2 text-center">
+        <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-2 text-center">
           🎉 Congratulations!
         </Text>
         <Text className="text-base font-[Inter_700Bold] text-success mb-2 text-center">
@@ -130,14 +130,14 @@ export default function NewReviewScreen() {
         <TouchableOpacity onPress={() => router.back()} className="mr-4 p-2 -ml-2 rounded-full bg-surface dark:bg-surface">
           <ArrowLeft size={20} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface">Write a Detailed Review</Text>
+        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">Write a Detailed Review</Text>
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
         <ScrollView className="flex-1 px-6 pt-5" showsVerticalScrollIndicator={false}>
           {/* Overall Rating Header */}
           <View className="items-center mb-6 bg-surface dark:bg-surface p-6 rounded-3xl border border-border shadow-sm">
-            <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface mb-3">Overall Stay Rating</Text>
+            <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-3">Overall Stay Rating</Text>
             <View className="flex-row gap-3 mb-2">
               {[1, 2, 3, 4, 5].map((star) => (
                 <TouchableOpacity key={star} onPress={() => setRating(star)} activeOpacity={0.7}>
@@ -152,7 +152,7 @@ export default function NewReviewScreen() {
 
           {/* Group Type Selector (3 options only: Family, Couple, Friends Group) */}
           <View className="mb-6">
-            <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface mb-2.5">Who did you travel with?</Text>
+            <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-2.5">Who did you travel with?</Text>
             <View className="flex-row flex-wrap gap-2.5">
               {GROUP_TYPES.map((type) => {
                 const isSelected = groupType === type;
@@ -164,7 +164,7 @@ export default function NewReviewScreen() {
                       isSelected ? "bg-[#0066CC] border-[#0066CC]" : "bg-surface dark:bg-surface border-border"
                     }`}
                   >
-                    <Text className={`text-xs font-[Inter_700Bold] ${isSelected ? "text-white" : "text-text-primary dark:text-surface"}`}>
+                    <Text className={`text-xs font-[Inter_700Bold] ${isSelected ? "text-white" : "text-text-primary dark:text-text-primary"}`}>
                       {type}
                     </Text>
                   </TouchableOpacity>
@@ -175,7 +175,7 @@ export default function NewReviewScreen() {
 
           {/* Amenity Rating Breakdown */}
           <View className="mb-6 bg-surface dark:bg-surface p-5 rounded-3xl border border-border shadow-sm space-y-4">
-            <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface mb-1">Rate Specific Features</Text>
+            <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-1">Rate Specific Features</Text>
 
             {DEFAULT_AMENITIES.map((item) => {
               const currentScore = amenityRatings[item.key] || 5;
@@ -184,7 +184,7 @@ export default function NewReviewScreen() {
                 <View key={item.key} className="flex-row items-center justify-between py-2 border-b border-border/40 last:border-b-0">
                   <View className="flex-row items-center">
                     <IconComp size={16} color="#0066CC" style={{ marginRight: 8 }} />
-                    <Text className="text-xs font-[Inter_600SemiBold] text-text-primary dark:text-surface">{item.label}</Text>
+                    <Text className="text-xs font-[Inter_600SemiBold] text-text-primary dark:text-text-primary">{item.label}</Text>
                   </View>
                   <View className="flex-row gap-1">
                     {[1, 2, 3, 4, 5].map((s) => (

@@ -68,6 +68,34 @@ export class CreateEnquiryDto {
   @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(500) message?: string;
 }
 
+/** Guest checkout from an owner website: no login, paid with a Razorpay token. */
+export class WebsiteBookingDto {
+  @ApiProperty() @IsString() @MinLength(2) @MaxLength(60) name: string;
+  @ApiProperty() @Matches(PHONE, { message: 'Enter a valid 10-digit mobile number' }) phone: string;
+  @ApiProperty() @Matches(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, { message: 'Enter a valid email address' }) @MaxLength(120) email: string;
+  @ApiProperty() @IsDateString() checkIn: string;
+  @ApiProperty() @IsDateString() checkOut: string;
+  @ApiProperty({ enum: ['12H', '24H', 'CUSTOM'] }) @IsIn(['12H', '24H', 'CUSTOM']) bookingType: '12H' | '24H' | 'CUSTOM';
+  @ApiProperty() @IsInt() @Min(1) @Max(500) adults: number;
+  @ApiProperty() @IsInt() @Min(0) @Max(500) children: number;
+  @ApiProperty({ required: false }) @IsOptional() @IsString() @MaxLength(500) notes?: string;
+  @ApiProperty() @IsBoolean() termsAccepted: boolean;
+}
+
+export class WebsiteQuoteDto {
+  @ApiProperty() @IsDateString() checkIn: string;
+  @ApiProperty() @IsDateString() checkOut: string;
+  @ApiProperty({ enum: ['12H', '24H', 'CUSTOM'] }) @IsIn(['12H', '24H', 'CUSTOM']) bookingType: '12H' | '24H' | 'CUSTOM';
+  @ApiProperty() @IsInt() @Min(1) @Max(500) adults: number;
+  @ApiProperty() @IsInt() @Min(0) @Max(500) children: number;
+}
+
+export class WebsitePaymentDto {
+  @ApiProperty() @IsString() @MaxLength(100) razorpayOrderId: string;
+  @ApiProperty() @IsString() @MaxLength(100) razorpayPaymentId: string;
+  @ApiProperty() @IsString() @MaxLength(200) razorpaySignature: string;
+}
+
 export class UpdateEnquiryDto {
   @ApiProperty({ enum: ['NEW', 'CONTACTED', 'BOOKED', 'LOST'] }) @IsIn(['NEW', 'CONTACTED', 'BOOKED', 'LOST']) status: string;
 }

@@ -86,6 +86,44 @@ export class BookingsController {
     return this.bookingsService.getAvailability(farmhouseId, date, type);
   }
 
+  @Get('calendar')
+  @ApiOperation({
+    summary: 'Booking Calendar',
+    description: 'Per-day 12h/24h prices (weekend + overrides) and day/night slot status, in India time',
+  })
+  async getCalendar(
+    @Query('farmhouseId') farmhouseId: string,
+    @Query('from') from?: string,
+    @Query('days') days?: string,
+  ) {
+    return this.bookingsService.getCalendar(farmhouseId, from, days ? Number(days) : undefined);
+  }
+
+  @Get('open-days')
+  @ApiOperation({
+    summary: 'Open Days (batch)',
+    description: 'For up to 60 farmhouses: which upcoming days still have a free day and/or night slot',
+  })
+  async getOpenDays(
+    @Query('ids') ids: string,
+    @Query('from') from?: string,
+    @Query('days') days?: string,
+  ) {
+    return this.bookingsService.getOpenDays((ids || '').split(','), from, days ? Number(days) : undefined);
+  }
+
+  @Post('quote')
+  @ApiOperation({
+    summary: 'Price Quote',
+    description: 'Exact total, token and balance for a stay. Creates nothing and holds nothing.',
+  })
+  async quote(
+    @Body()
+    body: { farmhouseId: string; checkIn: string; checkOut: string; bookingType?: string; adults?: number; children?: number },
+  ) {
+    return this.bookingsService.quote(body);
+  }
+
   @Get('booked-dates')
   @ApiOperation({
     summary: 'Get Booked Dates',

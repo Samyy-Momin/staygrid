@@ -47,7 +47,7 @@ export default function ProfileScreen() {
       <View className="w-24 h-24 bg-surface dark:bg-surface rounded-full items-center justify-center mb-4 border border-border">
         <Text className="text-3xl text-accent-primary dark:text-text-muted font-[Inter_700Bold]">{initials}</Text>
       </View>
-      <Text className="text-2xl font-[Inter_700Bold] text-text-primary dark:text-surface">{user?.name || "Guest User"}</Text>
+      <Text className="text-2xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">{user?.name || "Guest User"}</Text>
       <Text className="text-text-muted dark:text-text-muted font-[Inter_400Regular] mt-1 mb-6">{user?.phone || user?.email || "No contact info"}</Text>
 
       {/* Owner Business Analytics Card */}
@@ -61,7 +61,7 @@ export default function ProfileScreen() {
               <TrendingUp size={20} color={colors.accentPrimary} />
             </View>
             <View>
-              <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface">
+              <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary">
                 Business Analytics 📊
               </Text>
               <Text className="text-xs text-text-muted font-[Inter_400Regular] mt-0.5">
@@ -80,7 +80,7 @@ export default function ProfileScreen() {
  <View style={{ marginRight: 8 }}>
  <Settings size={20} color="#9B9B9B" />
  </View>
- <Text className="text-text-primary dark:text-surface text-lg font-[Inter_600SemiBold]">Settings</Text>
+ <Text className="text-text-primary dark:text-text-primary text-lg font-[Inter_600SemiBold]">Settings</Text>
  </TouchableOpacity>
 
  <TouchableOpacity 

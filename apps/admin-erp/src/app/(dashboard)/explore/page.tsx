@@ -53,7 +53,8 @@ export default function AdminExplorePage() {
       });
       if (res.data?.url) {
         setMediaUrl(res.data.url);
-        setThumbnailUrl(res.data.thumbnailUrl || res.data.url);
+        const autoThumb = res.data.thumbnailUrl || (res.data.url.includes("cloudinary.com") ? res.data.url.replace(/\.[^/.]+$/, ".jpg") : res.data.url);
+        setThumbnailUrl(autoThumb);
       }
     } catch (err) {
       console.error("Upload error:", err);
@@ -109,6 +110,19 @@ export default function AdminExplorePage() {
     setCaption("");
     setSelectedFarmhouseId("");
     setIsFeatured(false);
+  };
+
+  const getMediaThumb = (item: any) => {
+    let url = item.thumbnailUrl || item.mediaUrl || "";
+    if (url && url.includes("cloudinary.com") && url.toLowerCase().endsWith(".mp4")) {
+      url = url.replace(/\.mp4$/i, ".jpg");
+    }
+    return url;
+  };
+
+  const isVideoItem = (item: any) => {
+    const url = (item.mediaUrl || "").toLowerCase();
+    return item.type === "REEL" || url.endsWith(".mp4") || url.endsWith(".webm") || url.endsWith(".mov");
   };
 
   return (
@@ -169,13 +183,25 @@ export default function AdminExplorePage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {exploreMedia.map((item: any) => (
             <div key={item.id} className="bg-surface border border-border rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between">
-              <div className="relative aspect-[9/16] bg-black">
-                <img
-                  src={item.thumbnailUrl || item.mediaUrl}
-                  alt={item.caption || "Reel"}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-bold text-white flex items-center gap-1">
+              <div className="relative aspect-[9/16] bg-black group">
+                {isVideoItem(item) ? (
+                  <video
+                    src={item.mediaUrl}
+                    poster={getMediaThumb(item)}
+                    className="w-full h-full object-cover"
+                    controls
+                    preload="metadata"
+                    playsInline
+                    muted
+                  />
+                ) : (
+                  <img
+                    src={getMediaThumb(item)}
+                    alt={item.caption || "Reel"}
+                    className="w-full h-full object-cover"
+                  />
+                )}
+                <div className="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-bold text-white flex items-center gap-1 pointer-events-none">
                   {item.type === "REEL" ? <Film className="w-3 h-3" /> : <ImageIcon className="w-3 h-3" />}
                   {item.instagramPostUrl ? "Instagram Reel" : "Private Video"}
                 </div>
@@ -327,14 +353,17 @@ export default function AdminExplorePage() {
                 Cancel
               </Button>
               <Button
-                onClick={() => addReelMutation.mutate({
-                  type: mediaType,
-                  mediaUrl,
-                  thumbnailUrl: mediaUrl,
-                  caption,
-                  isFeatured,
-                  farmhouseId: selectedFarmhouseId || null,
-                })}
+                onClick={() => {
+                  const finalThumb = thumbnailUrl || (mediaUrl.includes("cloudinary.com") ? mediaUrl.replace(/\.[^/.]+$/, ".jpg") : mediaUrl);
+                  addReelMutation.mutate({
+                    type: mediaType,
+                    mediaUrl,
+                    thumbnailUrl: finalThumb,
+                    caption,
+                    isFeatured,
+                    farmhouseId: selectedFarmhouseId || null,
+                  });
+                }}
                 disabled={!mediaUrl.trim() || isUploading}
                 className="bg-blue-600 text-white font-bold text-xs shadow-sm"
               >

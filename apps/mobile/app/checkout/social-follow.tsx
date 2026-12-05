@@ -42,7 +42,7 @@ export default function SocialFollowScreen() {
               <View className="w-14 h-14 bg-[#10B981]/15 rounded-full items-center justify-center mb-2">
                 <CheckCircle2 size={32} color="#10B981" />
               </View>
-              <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-center">Booking Confirmed!</Text>
+              <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary text-center">Booking Confirmed!</Text>
               <Text className="text-xs font-[Inter_500Medium] text-text-muted text-center mt-0.5">Please review your stay guidelines below.</Text>
             </View>
 
@@ -50,7 +50,7 @@ export default function SocialFollowScreen() {
             <View className="bg-surface dark:bg-surface p-5 rounded-3xl border border-border dark:border-border mb-4 shadow-sm">
               <View className="flex-row items-center mb-4 pb-3 border-b border-border/40">
                 <ShieldCheck size={22} color="#0066CC" style={{ marginRight: 8 }} />
-                <Text className="text-lg font-[Inter_800ExtraBold] text-text-primary dark:text-surface">Booking Guidelines</Text>
+                <Text className="text-lg font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">Booking Guidelines</Text>
               </View>
 
               <Text className="text-xs text-text-muted font-[Inter_500Medium] mb-4">
@@ -59,7 +59,7 @@ export default function SocialFollowScreen() {
 
               <View className="space-y-4">
                 <View>
-                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface mb-1">Cancellation Policy</Text>
+                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-1">Cancellation Policy</Text>
                   <Text className="text-xs text-text-muted leading-relaxed">
                     • Cancellation 30 days or more before check-in: 100% refund.{"\n"}
                     • Cancellation 15 to 29 days before check-in: 50% refund.{"\n"}
@@ -69,28 +69,28 @@ export default function SocialFollowScreen() {
                 </View>
 
                 <View className="pt-2">
-                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface mb-1">Damage Policy</Text>
+                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-1">Damage Policy</Text>
                   <Text className="text-xs text-text-muted leading-relaxed">
                     Guests are responsible for any damage caused to property, furniture, appliances, décor, or belongings during their stay. The cost of repair or replacement will be recovered after assessment by property owner.
                   </Text>
                 </View>
 
                 <View className="pt-2">
-                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface mb-1">Cleanliness</Text>
+                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-1">Cleanliness</Text>
                   <Text className="text-xs text-text-muted leading-relaxed">
                     Guests are expected to maintain cleanliness throughout their stay. Dispose of waste in designated bins and leave property in clean condition.
                   </Text>
                 </View>
 
                 <View className="pt-2">
-                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface mb-1">Respect Property & Staff</Text>
+                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-1">Respect Property & Staff</Text>
                   <Text className="text-xs text-text-muted leading-relaxed">
                     Please treat property owners, caretakers, staff, neighbors, and fellow guests with courtesy and respect. Abusive language or disruptive behavior may result in stay termination without refund.
                   </Text>
                 </View>
 
                 <View className="pt-2">
-                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface mb-1">Garden & Private Areas</Text>
+                  <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-1">Garden & Private Areas</Text>
                   <Text className="text-xs text-text-muted leading-relaxed">
                     Plucking flowers, fruits, vegetables, or damaging trees/lawns is strictly prohibited. Entering restricted private areas is forbidden.
                   </Text>
@@ -112,7 +112,7 @@ export default function SocialFollowScreen() {
               <View className={`w-6 h-6 rounded-md items-center justify-center mr-3 border ${agreed ? 'bg-[#10B981] border-[#10B981]' : 'border-border bg-surface'}`}>
                 {agreed && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
               </View>
-              <Text className="flex-1 font-[Inter_700Bold] text-xs text-text-primary dark:text-surface">
+              <Text className="flex-1 font-[Inter_700Bold] text-xs text-text-primary dark:text-text-primary">
                 I have read and agree to StayGrid's Booking Guidelines.
               </Text>
             </TouchableOpacity>
@@ -133,7 +133,7 @@ export default function SocialFollowScreen() {
             <View className="w-20 h-20 bg-success/15 rounded-full items-center justify-center mb-3 border border-success/30">
               <CheckCircle2 size={48} color="#10B981" />
             </View>
-            <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-center mb-1">
+            <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary text-center mb-1">
               🎉 Guidelines Accepted!
             </Text>
             <Text className="text-sm font-[Inter_700Bold] text-success text-center mb-2">

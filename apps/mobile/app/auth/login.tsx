@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState } from "react";
 import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams } from "expo-router";
 import { Eye, EyeOff } from "lucide-react-native";
 import { authApi } from "../../lib/authApi";
 import { useThemeColors } from "../../lib/theme-colors";
@@ -13,6 +13,9 @@ import { homeRouteFor } from "../../lib/ownerApi";
 
 export default function LoginScreen() {
   const router = useRouter();
+  // returnTo=back: the booking flow sent us here; go back so the guest's
+  // selection is still there instead of starting over from Home.
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -50,7 +53,8 @@ export default function LoginScreen() {
         });
       }
       await registerForPushNotificationsAsync();
-      router.replace(homeRouteFor(session?.user) as any);
+      if (returnTo === "back" && router.canGoBack()) router.back();
+      else router.replace(homeRouteFor(session?.user) as any);
     } catch (err: any) {
       setError(err.message || "Login failed");
     } finally {
@@ -85,9 +89,9 @@ export default function LoginScreen() {
               onPress={() => router.back()} 
               className="mr-4 p-2 -ml-2 rounded-full bg-surface dark:bg-surface"
             >
-              <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold]">←</Text>
+              <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold]">←</Text>
             </TouchableOpacity>
-            <Text className="text-2xl font-[Inter_700Bold] text-text-primary dark:text-surface">
+            <Text className="text-2xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">
               Welcome Back
             </Text>
           </View>
@@ -131,7 +135,7 @@ export default function LoginScreen() {
                 style={{ opacity: loginMethod === "password" ? 1 : 0.6 }}
                 onPress={() => { setLoginMethod("password"); setShowOtpField(false); }}
               >
-                <Text className={`font-[Inter_600SemiBold] text-sm ${loginMethod === "password" ? "text-text-primary dark:text-surface" : "text-text-muted"}`}>
+                <Text className={`font-[Inter_600SemiBold] text-sm ${loginMethod === "password" ? "text-text-primary dark:text-text-primary" : "text-text-muted"}`}>
                   Password
                 </Text>
               </TouchableOpacity>
@@ -141,7 +145,7 @@ export default function LoginScreen() {
                 style={{ opacity: loginMethod === "otp" ? 1 : 0.6 }}
                 onPress={() => setLoginMethod("otp")}
               >
-                <Text className={`font-[Inter_600SemiBold] text-sm ${loginMethod === "otp" ? "text-text-primary dark:text-surface" : "text-text-muted"}`}>
+                <Text className={`font-[Inter_600SemiBold] text-sm ${loginMethod === "otp" ? "text-text-primary dark:text-text-primary" : "text-text-muted"}`}>
                   Get OTP
                 </Text>
               </TouchableOpacity>
@@ -221,7 +225,7 @@ export default function LoginScreen() {
                 }}
                 className="w-full h-14 bg-surface dark:bg-surface border border-border dark:border-border rounded-xl flex-row items-center justify-center"
               >
-                <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold] text-base">
+                <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold] text-base">
                   Continue with Google
                 </Text>
               </TouchableOpacity>

@@ -85,7 +85,8 @@ export class FarmhousesController {
     @Query('isPetFriendly') isPetFriendly?: string,
     @Query('isCoupleFriendly') isCoupleFriendly?: string,
     @Query('city') city?: string,
-    @Query('sortBy') sortBy?: string
+    @Query('sortBy') sortBy?: string,
+    @Query('minGuests') minGuests?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 20;
@@ -96,6 +97,8 @@ export class FarmhousesController {
     if (isPetFriendly === 'true') filters.isPetFriendly = true;
     if (isCoupleFriendly === 'true') filters.isCoupleFriendly = true;
     if (city && city.trim().length > 0) filters.city = city.trim();
+    const guests = minGuests ? parseInt(minGuests, 10) : 0;
+    if (guests > 0) filters.minGuests = guests;
 
     if (req.user && req.user.role === Role.OWNER) {
       return this.farmhousesService.findByOwner(req.user.id, search, pageNum, limitNum);

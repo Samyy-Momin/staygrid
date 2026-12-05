@@ -32,7 +32,7 @@ export default function FavoritesTabScreen() {
   return (
     <SafeAreaView className="flex-1 bg-surface dark:bg-surface" edges={["top"]}>
       <View className="px-6 py-4 border-b border-border dark:border-border">
-        <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">My Wishlist</Text>
+        <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">My Wishlist</Text>
         <Text className="text-xs text-text-muted font-[Inter_500Medium] mt-0.5">Your saved properties for easy booking</Text>
       </View>
 
@@ -45,7 +45,7 @@ export default function FavoritesTabScreen() {
           <View className="w-24 h-24 bg-surface dark:bg-surface rounded-full items-center justify-center mb-4 border border-border">
             <Heart size={40} color="#f43f5e" fill="#f43f5e" />
           </View>
-          <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-2 text-center">
+          <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-2 text-center">
             Your Wishlist is Empty
           </Text>
           <Text className="text-xs text-text-muted font-[Inter_500Medium] text-center mb-6 px-6 leading-relaxed">
@@ -84,7 +84,7 @@ export default function FavoritesTabScreen() {
                 </View>
               </View>
               <View className="p-4">
-                <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-1">{item.title}</Text>
+                <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-1">{item.title}</Text>
                 <View className="flex-row items-center mb-2.5">
                   <MapPin size={12} color={colors.textMuted} style={{ marginRight: 4 }} />
                   <Text className="text-xs font-[Inter_500Medium] text-text-muted">{item.city || "Bhiwandi"}, Maharashtra</Text>

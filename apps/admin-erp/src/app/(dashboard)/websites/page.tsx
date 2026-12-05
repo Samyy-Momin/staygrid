@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, ExternalLink, IndianRupee, Pencil, Plus, Power, Send, Sparkles } from "lucide-react";
+import { BellRing, ExternalLink, IndianRupee, Layout, Palette, Pencil, Plus, Power, Send, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +33,7 @@ export default function WebsitesPage() {
   const [editing, setEditing] = useState<Site | null>(null);
   const [showPlans, setShowPlans] = useState(false);
   const [showBroadcast, setShowBroadcast] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
   const { data: sites = [], isLoading } = useQuery<Site[]>({ queryKey: ["websites"], queryFn: async () => (await api.get("/websites")).data });
@@ -56,11 +58,6 @@ export default function WebsitesPage() {
   const remindAll = useMutation({
     mutationFn: () => api.post("/websites/remind-due"),
     onSuccess: (r) => refresh(`Reminders sent: ${r.data.sent} of ${r.data.checked} due`),
-    onError,
-  });
-  const generate = useMutation({
-    mutationFn: () => api.post("/websites/generate-missing", {}),
-    onSuccess: (r) => refresh(`${r.data.created} new websites created (not live yet)`),
     onError,
   });
 
@@ -101,8 +98,8 @@ export default function WebsitesPage() {
           <Button variant="outline" disabled={remindAll.isPending} onClick={() => remindAll.mutate()}>
             <BellRing className="h-4 w-4 mr-2" />Remind all due
           </Button>
-          <Button disabled={generate.isPending} onClick={() => generate.mutate()}>
-            <Sparkles className="h-4 w-4 mr-2" />Create for all farmhouses
+          <Button onClick={() => setShowCreateModal(true)} className="bg-accent-primary hover:bg-accent-primary/90 text-white">
+            <Plus className="h-4 w-4 mr-2" />Create Website
           </Button>
         </div>
       </div>
@@ -144,8 +141,15 @@ export default function WebsitesPage() {
       {isLoading ? (
         <p className="text-muted p-6">Loading websites...</p>
       ) : visible.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border p-10 text-center text-muted">
-          {sites.length === 0 ? "No websites yet. Tap “Create for all farmhouses” to start." : "Nothing here."}
+        <div className="rounded-xl border border-dashed border-border p-10 text-center space-y-3">
+          <p className="text-muted text-sm">
+            {sites.length === 0 ? "No websites created yet." : "No websites match this filter."}
+          </p>
+          {sites.length === 0 && (
+            <Button onClick={() => setShowCreateModal(true)} className="bg-accent-primary hover:bg-accent-primary/90 text-white">
+              <Plus className="h-4 w-4 mr-2" />Create First Website
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -163,7 +167,7 @@ export default function WebsitesPage() {
 
               <a href={siteUrl(s)} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-body-sm text-accent-primary truncate">
                 <ExternalLink className="h-4 w-4 shrink-0" />
-                <span className="truncate">{siteUrl(s).replace("https://", "")}</span>
+                <span className="truncate">{siteUrl(s).replace(/^https?:\/\//, "")}</span>
               </a>
 
               <div className="flex flex-wrap items-center gap-2 text-body-sm">
@@ -173,6 +177,12 @@ export default function WebsitesPage() {
                 {s._count.enquiries > 0 && <span className="text-muted">· {s._count.enquiries} requests</span>}
               </div>
               {s.status === "SUSPENDED" && s.suspendedReason && <p className="text-caption text-danger">Reason: {s.suspendedReason}</p>}
+
+              <Link href={`/websites/${s.id}/builder`} className="block">
+                <Button size="sm" className="w-full bg-accent-primary/10 hover:bg-accent-primary/20 text-accent-primary border border-accent-primary/30 font-semibold">
+                  <Palette className="h-4 w-4 mr-1.5" />Open Visual CMS Builder
+                </Button>
+              </Link>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <Button size="sm" onClick={() => setPaying(s)}><IndianRupee className="h-4 w-4 mr-1" />Payment</Button>
@@ -187,13 +197,14 @@ export default function WebsitesPage() {
                 >
                   <Power className="h-4 w-4 mr-1" />{s.status === "ACTIVE" ? "Shut down" : "Go live"}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => setEditing(s)}><Pencil className="h-4 w-4 mr-1" />Edit</Button>
+                <Button size="sm" variant="outline" onClick={() => setEditing(s)}><Pencil className="h-4 w-4 mr-1" />Settings</Button>
               </div>
             </div>
           ))}
         </div>
       )}
 
+      {showCreateModal && <CreateWebsiteSheet plans={plans} onClose={() => setShowCreateModal(false)} onDone={(m) => { setShowCreateModal(false); refresh(m); }} />}
       {paying && <PaymentSheet site={paying} onClose={() => setPaying(null)} onDone={(m) => { setPaying(null); refresh(m); }} />}
       {editing && <EditSheet site={editing} plans={plans} onClose={() => setEditing(null)} onDone={() => { setEditing(null); refresh("Saved"); }} />}
       {showPlans && <PlansSheet plans={plans} onClose={() => setShowPlans(false)} />}
@@ -362,6 +373,102 @@ function BroadcastSheet({ onClose, onDone }: { onClose: () => void; onDone: (msg
         {error && <p className="text-danger text-body-sm">{error}</p>}
         <Button className="w-full h-12" disabled={!title || !body || send.isPending} onClick={() => send.mutate()}>
           <Send className="h-4 w-4 mr-2" />Send
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function CreateWebsiteSheet({ plans, onClose, onDone }: { plans: Plan[]; onClose: () => void; onDone: (msg: string) => void }) {
+  const [farmhouseId, setFarmhouseId] = useState("");
+  const [subdomain, setSubdomain] = useState("");
+  const [planId, setPlanId] = useState("");
+  const [error, setError] = useState("");
+
+  const { data: farmhouses = [], isLoading } = useQuery({
+    queryKey: ["admin-farmhouses-list"],
+    queryFn: async () => {
+      const res = await api.get("/farmhouses?limit=1000");
+      return Array.isArray(res.data?.data) ? res.data.data : (Array.isArray(res.data) ? res.data : []);
+    },
+  });
+
+  const handleFarmhouseSelect = (id: string) => {
+    setFarmhouseId(id);
+    const selected = farmhouses.find((f: any) => f.id === id);
+    if (selected) {
+      const slug = (selected.title || "")
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z0-9]/g, "")
+        .slice(0, 40);
+      setSubdomain(slug.length >= 3 ? slug : `stay${slug}`.padEnd(4, "0"));
+    }
+  };
+
+  const create = useMutation({
+    mutationFn: () => api.post("/websites", {
+      farmhouseId,
+      subdomain: subdomain.trim(),
+      planId: planId || undefined,
+    }),
+    onSuccess: () => onDone("Website created successfully!"),
+    onError: (e) => setError(errorMessage(e)),
+  });
+
+  return (
+    <Sheet title="Create Owner Website" onClose={onClose}>
+      <div className="space-y-4">
+        <label className="block">
+          <span className="text-body-sm font-medium">1. Select Farmhouse</span>
+          <select
+            className={fieldClass}
+            value={farmhouseId}
+            onChange={(e) => handleFarmhouseSelect(e.target.value)}
+            disabled={isLoading}
+          >
+            <option value="">{isLoading ? "Loading farmhouses..." : "-- Choose Farmhouse --"}</option>
+            {farmhouses.map((f: any) => (
+              <option key={f.id} value={f.id}>
+                🏡 {f.title} ({f.city || "No location"}) {f.website ? "— (Already has site)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="block">
+          <span className="text-body-sm font-medium">2. Website Subdomain</span>
+          <input
+            className={fieldClass}
+            value={subdomain}
+            onChange={(e) => setSubdomain(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+            placeholder="e.g. mishafarmhouse"
+          />
+          <span className="text-caption text-muted">
+            {subdomain || "yourfarmhouse"}.{process.env.NEXT_PUBLIC_SITES_ROOT_DOMAIN || "staygridbhiwandi.com"}
+          </span>
+        </label>
+
+        <label className="block">
+          <span className="text-body-sm font-medium">3. Subscription Plan (Optional)</span>
+          <select className={fieldClass} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+            <option value="">No plan</option>
+            {plans.filter((p) => p.isActive).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} — {rupees(p.monthlyPrice)}/month
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {error && <p className="text-danger text-body-sm">{error}</p>}
+
+        <Button
+          className="w-full h-12 bg-accent-primary hover:bg-accent-primary/90 text-white font-semibold"
+          disabled={!farmhouseId || !subdomain || create.isPending}
+          onClick={() => create.mutate()}
+        >
+          {create.isPending ? "Creating..." : "✨ Create Website"}
         </Button>
       </div>
     </Sheet>

@@ -9,34 +9,62 @@ import { Role } from '@prisma/client';
 export class FarmhousesService {
   constructor(private prisma: PrismaService) {}
 
+  /**
+   * Last-minute deals: upcoming dates (next 30 days) that reopened because a
+   * booking was cancelled AND are still free now. Each farmhouse comes back
+   * with `reopened` = the earliest such date, so the app can say exactly what
+   * opened up instead of implying a discount that doesn't exist.
+   */
   async findCancelledDeals() {
-    const cancelledBookings = await this.prisma.booking.findMany({
-      where: {
-        status: 'CANCELLED',
-      },
-      select: { farmhouseId: true },
-      distinct: ['farmhouseId'],
-      orderBy: { createdAt: 'desc' },
-      take: 10,
+    const now = new Date();
+    const horizon = new Date(now.getTime() + 30 * 24 * 3_600_000);
+    const fifteenMinsAgo = new Date(now.getTime() - 15 * 60 * 1000);
+
+    const cancelled = await this.prisma.booking.findMany({
+      where: { status: 'CANCELLED', checkIn: { gt: now, lt: horizon } },
+      select: { farmhouseId: true, checkIn: true, checkOut: true },
+      orderBy: { checkIn: 'asc' },
+      take: 200,
     });
+    if (cancelled.length === 0) return [];
 
-    const farmhouseIds = cancelledBookings.map((b) => b.farmhouseId);
-
-    if (farmhouseIds.length === 0) {
-      return [];
-    }
-
-    return this.prisma.farmhouse.findMany({
-      where: {
-        id: { in: farmhouseIds },
-        isActive: true,
-      },
-      include: {
-        owner: {
-          select: { id: true, name: true, email: true },
+    const ids = [...new Set(cancelled.map((b) => b.farmhouseId))];
+    const [taken, blocked] = await Promise.all([
+      this.prisma.booking.findMany({
+        where: {
+          farmhouseId: { in: ids },
+          OR: [{ status: 'CONFIRMED' }, { status: 'PENDING_PAYMENT', createdAt: { gte: fifteenMinsAgo } }],
+          checkOut: { gt: now },
+          checkIn: { lt: horizon },
         },
-      },
+        select: { farmhouseId: true, checkIn: true, checkOut: true },
+      }),
+      this.prisma.blockedDateRange.findMany({
+        where: { farmhouseId: { in: ids }, endDate: { gt: now }, startDate: { lt: horizon } },
+        select: { farmhouseId: true, startDate: true, endDate: true },
+      }),
+    ]);
+
+    const reopened = new Map<string, { checkIn: Date; checkOut: Date }>();
+    for (const c of cancelled) {
+      if (reopened.has(c.farmhouseId)) continue;
+      const clash =
+        taken.some((t) => t.farmhouseId === c.farmhouseId && t.checkIn < c.checkOut && t.checkOut > c.checkIn) ||
+        blocked.some((b) => b.farmhouseId === c.farmhouseId && b.startDate < c.checkOut && b.endDate > c.checkIn);
+      if (!clash) reopened.set(c.farmhouseId, { checkIn: c.checkIn, checkOut: c.checkOut });
+    }
+    if (reopened.size === 0) return [];
+
+    const farmhouses = await this.prisma.farmhouse.findMany({
+      where: { id: { in: [...reopened.keys()] }, isActive: true },
+      include: { owner: { select: { id: true, name: true } } },
     });
+    return farmhouses
+      .map((f) => {
+        const r = reopened.get(f.id)!;
+        return { ...f, reopened: { date: istDay(r.checkIn).toISOString().slice(0, 10), checkIn: r.checkIn, checkOut: r.checkOut } };
+      })
+      .sort((a, b) => a.reopened.checkIn.getTime() - b.reopened.checkIn.getTime());
   }
 
   async create(createFarmhouseDto: CreateFarmhouseDto, ownerId: string) {
@@ -180,6 +208,18 @@ export class FarmhousesService {
       if (filters.city) {
         whereClause.city = { contains: filters.city, mode: 'insensitive' };
       }
+      if (filters.minGuests) {
+        // Fits the group: max allowed guests (or base capacity when no max is set).
+        whereClause.AND = [
+          ...(whereClause.AND || []),
+          {
+            OR: [
+              { maxIncludedGuests: { gte: filters.minGuests } },
+              { maxIncludedGuests: null, capacity: { gte: filters.minGuests } },
+            ],
+          },
+        ];
+      }
     }
 
     const [rawList, total] = await Promise.all([
@@ -191,7 +231,14 @@ export class FarmhousesService {
         },
         skip,
         take: limit,
-        orderBy: sortBy === 'rating' ? { avgRating: 'desc' as const } : { createdAt: 'desc' as const }
+        orderBy:
+          sortBy === 'rating'
+            ? { avgRating: 'desc' as const }
+            : sortBy === 'price_asc'
+              ? { price12Hours: 'asc' as const }
+              : sortBy === 'price_desc'
+                ? { price12Hours: 'desc' as const }
+                : { createdAt: 'desc' as const }
       }),
       this.prisma.farmhouse.count({ where: whereClause })
     ]);

@@ -12,5 +12,6 @@ import { MailModule } from '../mail/mail.module';
   imports: [PrismaModule, AuthModule, ConfigModule, NotificationsModule, MailModule],
   controllers: [BookingsController],
   providers: [BookingsService],
+  exports: [BookingsService],
 })
 export class BookingsModule {}

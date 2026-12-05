@@ -33,7 +33,7 @@ export default function TermsAndConditionsScreen() {
         <TouchableOpacity onPress={() => router.back()} className="mr-4 p-2 -ml-2 rounded-full">
           <ArrowLeft size={20} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface">Terms & Conditions</Text>
+        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">Terms & Conditions</Text>
       </View>
 
       <ScrollView className="flex-1 px-6 pt-4" showsVerticalScrollIndicator={false}>
@@ -46,17 +46,17 @@ export default function TermsAndConditionsScreen() {
         </View>
 
         <View className="bg-surface dark:bg-surface p-5 rounded-2xl border border-border dark:border-border mb-4 space-y-4">
-          <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface">1. Acceptance of Terms</Text>
+          <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary">1. Acceptance of Terms</Text>
           <Text className="text-sm text-text-muted leading-relaxed">
             By creating an account or using StayGrid, you confirm that you are at least 18 years of age and legally capable of entering into a binding agreement.
           </Text>
 
-          <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface pt-2">2. Booking & Token Payment</Text>
+          <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary pt-2">2. Booking & Token Payment</Text>
           <Text className="text-sm text-text-muted leading-relaxed">
             A 50% token payment is required to confirm your booking. The remaining 50% balance must be paid in cash or online at check-in. Custom multi-day stays require full payment up front.
           </Text>
 
-          <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface pt-2">3. Cancellation & Refund Policy</Text>
+          <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary pt-2">3. Cancellation & Refund Policy</Text>
           <Text className="text-sm text-text-muted leading-relaxed">
             • Cancellation within 2 hours of booking: 100% refund (Grace Period).{"\n"}
             • Cancellation 30 days or more before check-in: 100% refund.{"\n"}
@@ -64,7 +64,7 @@ export default function TermsAndConditionsScreen() {
             • Cancellation less than 15 days before check-in: No refund (0%).
           </Text>
 
-          <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface pt-2">4. User Responsibilities & Property Damage</Text>
+          <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary pt-2">4. User Responsibilities & Property Damage</Text>
           <Text className="text-sm text-text-muted leading-relaxed">
             Guests are responsible for any damage caused to the property, furniture, appliances, or landscaping during their stay. Plucking flowers/crops or disturbing private areas is strictly prohibited.
           </Text>
@@ -81,7 +81,7 @@ export default function TermsAndConditionsScreen() {
           <View className={`w-6 h-6 rounded-md items-center justify-center mr-3 border ${accepted ? 'bg-[#10B981] border-[#10B981]' : 'border-border bg-surface'}`}>
             {accepted && <CheckCircle2 size={16} color="#FFFFFF" />}
           </View>
-          <Text className="flex-1 font-[Inter_700Bold] text-xs text-text-primary dark:text-surface">
+          <Text className="flex-1 font-[Inter_700Bold] text-xs text-text-primary dark:text-text-primary">
             I have read and agree to StayGrid's Terms & Conditions.
           </Text>
         </TouchableOpacity>

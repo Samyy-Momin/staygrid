@@ -42,7 +42,7 @@ export function EmptyState({
       <View className="w-16 h-16 bg-surface dark:bg-border rounded-full items-center justify-center mb-4">
         <IconComponent size={32} color={colors.accentPrimary} />
       </View>
-      <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface text-center mb-2">
+      <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary text-center mb-2">
         {title || defaultTitle}
       </Text>
       <Text className="text-sm font-[Inter_400Regular] text-text-muted dark:text-text-muted text-center px-4 mb-6 leading-relaxed">

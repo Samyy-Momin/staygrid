@@ -1,5 +1,7 @@
 // Server-side only (used from server components / server actions); never import from a client component.
-const API = process.env.API_URL || "http://localhost:3000/api";
+// 127.0.0.1, not "localhost": Node resolves localhost to IPv6 ::1 first, and the
+// backend listens on IPv4 (0.0.0.0) only -> "connect ECONNREFUSED ::1:3000".
+const API = process.env.API_URL || "http://127.0.0.1:3000/api";
 
 export function apiHeaders(): HeadersInit {
   const key = process.env.SITES_API_KEY;
@@ -45,4 +47,9 @@ export async function getSite(host: string): Promise<Site | null> {
 
 export function enquiryUrl(subdomain: string) {
   return `${API}/public/sites/${encodeURIComponent(subdomain)}/enquiries`;
+}
+
+/** Base URL for one website's public booking endpoints (server-side only). */
+export function siteApiUrl(subdomain: string, path: string) {
+  return `${API}/public/sites/${encodeURIComponent(subdomain)}/${path}`;
 }

@@ -49,7 +49,7 @@ export default function BookingDetailScreen() {
   if (isUnauthenticated) {
     return (
       <SafeAreaView className="flex-1 bg-surface dark:bg-surface items-center justify-center p-6">
-        <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-center mb-2">Login Required</Text>
+        <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary text-center mb-2">Login Required</Text>
         <Text className="text-sm text-text-muted font-[Inter_500Medium] text-center mb-6 px-4">Please log in to view your booking ticket details.</Text>
         <TouchableOpacity className="bg-[#0066CC] px-8 py-3.5 rounded-full" onPress={() => router.push("/auth/login")}>
           <Text className="text-white font-[Inter_700Bold]">Log In / Sign Up</Text>
@@ -121,7 +121,7 @@ export default function BookingDetailScreen() {
           >
             <ArrowLeft size={20} color={colors.textPrimary} />
           </TouchableOpacity>
-          <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">Booking Ticket</Text>
+          <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">Booking Ticket</Text>
         </View>
         <View className={`px-3 py-1 rounded-full border ${booking.status === 'CONFIRMED' ? 'bg-[#10B981]/15 border-[#10B981]/30' : (booking.status === 'CANCELLED' ? 'bg-danger/15 border-danger/30' : 'bg-warning/15 border-warning/30')}`}>
           <Text className={`text-xs font-[Inter_800ExtraBold] uppercase ${booking.status === 'CONFIRMED' ? 'text-[#10B981]' : (booking.status === 'CANCELLED' ? 'text-danger' : 'text-warning')}`}>
@@ -160,7 +160,7 @@ export default function BookingDetailScreen() {
             <View className="flex-row justify-between items-center bg-surface/50 dark:bg-surface/50 p-4 rounded-2xl border border-border dark:border-border mb-4">
               <View className="flex-1 pr-2">
                 <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase mb-1">CHECK-IN</Text>
-                <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-surface" numberOfLines={1}>
+                <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary" numberOfLines={1}>
                   {formatDate(booking.checkIn)}
                 </Text>
                 <Text className="text-xs text-[#0066CC] font-[Inter_700Bold] mt-1" numberOfLines={1}>
@@ -170,7 +170,7 @@ export default function BookingDetailScreen() {
               <View className="w-px h-10 bg-border dark:bg-border mx-2" />
               <View className="flex-1 pl-2">
                 <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase mb-1">CHECK-OUT</Text>
-                <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-surface" numberOfLines={1}>
+                <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary" numberOfLines={1}>
                   {formatDate(booking.checkOut)}
                 </Text>
                 <Text className="text-xs text-[#0066CC] font-[Inter_700Bold] mt-1" numberOfLines={1}>
@@ -182,7 +182,7 @@ export default function BookingDetailScreen() {
             {/* Guest Summary */}
             <View className="flex-row justify-between items-center py-2 border-b border-border/40 mb-4">
               <Text className="text-xs font-[Inter_600SemiBold] text-text-muted">Guests</Text>
-              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface">
+              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary">
                 {booking.adults || 2} Adults, {booking.children || 0} Children
               </Text>
             </View>
@@ -190,7 +190,7 @@ export default function BookingDetailScreen() {
             {/* Host Info */}
             <View className="flex-row justify-between items-center py-2 border-b border-border/40 mb-4">
               <Text className="text-xs font-[Inter_600SemiBold] text-text-muted">Host</Text>
-              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface">
+              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary">
                 {farmhouse.hostName || farmhouse.owner?.name || "StayGrid Host"}
               </Text>
             </View>
@@ -217,7 +217,7 @@ export default function BookingDetailScreen() {
 
             <View className="flex-row justify-between items-center mb-2">
               <Text className="text-xs text-text-muted font-[Inter_500Medium]">Total Stay Price</Text>
-              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface">₹{totalAmount.toLocaleString('en-IN')}</Text>
+              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary">₹{totalAmount.toLocaleString('en-IN')}</Text>
             </View>
 
             <View className="flex-row justify-between items-center mb-2">
@@ -226,7 +226,7 @@ export default function BookingDetailScreen() {
             </View>
 
             <View className="flex-row justify-between items-center pt-2 border-t border-border/40 mt-2">
-              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface">Remaining Cash Due</Text>
+              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary">Remaining Cash Due</Text>
               <Text className="text-lg font-[Inter_800ExtraBold] text-[#0066CC]">₹{balanceDue.toLocaleString('en-IN')}</Text>
             </View>
           </View>
@@ -248,7 +248,7 @@ export default function BookingDetailScreen() {
               onPress={handleOpenMaps}
             >
               <MapPin size={18} color={colors.textPrimary} style={{ marginRight: 8 }} />
-              <Text className="text-text-primary dark:text-surface font-[Inter_700Bold] text-sm">Get Directions</Text>
+              <Text className="text-text-primary dark:text-text-primary font-[Inter_700Bold] text-sm">Get Directions</Text>
             </TouchableOpacity>
           </View>
 

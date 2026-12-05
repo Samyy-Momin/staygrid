@@ -80,6 +80,8 @@ export default function RootLayout() {
  <Stack.Screen name="(tabs)" />
  <Stack.Screen name="farmhouse/all" />
  <Stack.Screen name="farmhouse/[id]" />
+ {/* Booking flow: iOS swipe-back is off so leaving goes through the "keep your dates?" sheet. */}
+ <Stack.Screen name="book/[id]" options={{ gestureEnabled: false }} />
  </Stack>
  )}
  </View>

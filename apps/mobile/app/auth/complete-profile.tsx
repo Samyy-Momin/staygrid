@@ -67,7 +67,7 @@ export default function CompleteProfileScreen() {
     <SafeAreaView style={{ flex: 1 }} className="bg-surface dark:bg-surface">
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 24, flexGrow: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <Text className="text-3xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-2">
+          <Text className="text-3xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-2">
             Almost There!
           </Text>
           <Text className="text-sm text-text-muted font-[Inter_500Medium] mb-6 leading-relaxed">
@@ -96,7 +96,7 @@ export default function CompleteProfileScreen() {
               keyboardType="phone-pad"
               maxLength={10}
               prefix={
-                <Text className="text-base text-text-primary dark:text-surface font-[Inter_500Medium]">
+                <Text className="text-base text-text-primary dark:text-text-primary font-[Inter_500Medium]">
                   +91
                 </Text>
               }

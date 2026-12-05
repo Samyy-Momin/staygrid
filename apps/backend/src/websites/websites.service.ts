@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { BookingsService } from '../bookings/bookings.service';
 import {
   AdminUpdateWebsiteDto, CreateEnquiryDto, CreatePlanDto, CreateWebsiteDto,
   RecordWebsitePaymentDto, UpdatePlanDto, WebsiteContentDto,
@@ -57,7 +58,11 @@ const PUBLIC_FARMHOUSE_SELECT = {
 
 @Injectable()
 export class WebsitesService {
-  constructor(private prisma: PrismaService, private notifications: NotificationsService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
+    private bookings: BookingsService,
+  ) {}
 
   // ───────────── Plans (system admin) ─────────────
 
@@ -223,6 +228,25 @@ export class WebsitesService {
     return sites.map((s) => ({ ...s, dueState: dueState(s.paidUntil) }));
   }
 
+  async getById(id: string, actor: { id: string; role: Role }) {
+    await this.assertCanManage(id, actor);
+    const site = await this.prisma.website.findUnique({
+      where: { id },
+      include: {
+        plan: true,
+        farmhouse: {
+          select: {
+            ...PUBLIC_FARMHOUSE_SELECT,
+            owner: { select: { id: true, name: true, phone: true } },
+          },
+        },
+        _count: { select: { enquiries: true } },
+      },
+    });
+    if (!site) throw new NotFoundException('Website not found');
+    return { ...site, dueState: dueState(site.paidUntil) };
+  }
+
   async updateContent(id: string, dto: WebsiteContentDto, actor: { id: string; role: Role }) {
     await this.assertCanManage(id, actor);
     const updated = await this.prisma.website.update({ where: { id }, data: this.contentData(dto) });
@@ -258,15 +282,7 @@ export class WebsitesService {
   async resolvePublic(rawHost: string) {
     const host = (rawHost || '').toLowerCase().split(':')[0].trim();
     if (!host) throw new NotFoundException('Website not found');
-    const root = (process.env.SITES_ROOT_DOMAIN || '').toLowerCase().trim();
-
-    let where: Prisma.WebsiteWhereInput;
-    if (root && host.endsWith('.' + root)) {
-      where = { subdomain: host.slice(0, -(root.length + 1)) };
-    } else {
-      const bare = host.replace(/^www\./, '');
-      where = { customDomain: { in: [host, bare, `www.${bare}`] } };
-    }
+    const where = this.whereForHost(host);
 
     const site = await this.prisma.website.findFirst({
       where: { ...where, status: 'ACTIVE', farmhouse: { isActive: true } },
@@ -281,13 +297,8 @@ export class WebsitesService {
 
   /** Throws 404 unless the host is a subdomain or custom domain of some website (any status). */
   async assertKnownHost(rawHost: string) {
-    const host = (rawHost || '').toLowerCase().trim();
-    const root = (process.env.SITES_ROOT_DOMAIN || '').toLowerCase();
-    const bare = host.replace(/^www\./, '');
-    const where: Prisma.WebsiteWhereInput = root && host.endsWith('.' + root)
-      ? { subdomain: host.slice(0, -(root.length + 1)) }
-      : { customDomain: { in: [host, bare, `www.${bare}`] } };
-    const found = host ? await this.prisma.website.findFirst({ where, select: { id: true } }) : null;
+    const host = (rawHost || '').toLowerCase().split(':')[0].trim();
+    const found = host ? await this.prisma.website.findFirst({ where: this.whereForHost(host), select: { id: true } }) : null;
     if (!found) throw new NotFoundException('Unknown host');
   }
 
@@ -327,7 +338,110 @@ export class WebsitesService {
     return { ok: true, message: 'Request sent! The owner will call you shortly.' };
   }
 
+  // ───────────── Direct booking from an owner website ─────────────
+
+  /** The live website's farmhouse id, or 404. Bookings only work on live sites. */
+  private async liveFarmhouseId(subdomain: string) {
+    const site = await this.prisma.website.findFirst({
+      where: { subdomain, status: 'ACTIVE', farmhouse: { isActive: true } },
+      select: { farmhouseId: true },
+    });
+    if (!site) throw new NotFoundException('Website not found');
+    return site.farmhouseId;
+  }
+
+  async siteCalendar(subdomain: string, from?: string, days?: number) {
+    return this.bookings.getCalendar(await this.liveFarmhouseId(subdomain), from, days);
+  }
+
+  async siteSlots(subdomain: string, date: string, type: '12H' | '24H') {
+    return this.bookings.getAvailability(await this.liveFarmhouseId(subdomain), date, type);
+  }
+
+  async siteQuote(subdomain: string, dto: { checkIn: string; checkOut: string; bookingType: string; adults: number; children: number }) {
+    return this.bookings.quote({ farmhouseId: await this.liveFarmhouseId(subdomain), ...dto });
+  }
+
+  /**
+   * Guest checkout. The booking belongs to the StayGrid account with this
+   * email (created if there is none), so the guest finds it in the app after
+   * signing in with that email. Unpaid bookings only hold the slot for 15 min,
+   * and a guest may hold at most 2 slots at once so nobody can lock a calendar.
+   */
+  async createSiteBooking(
+    subdomain: string,
+    dto: {
+      name: string; phone: string; email: string; checkIn: string; checkOut: string;
+      bookingType: '12H' | '24H' | 'CUSTOM'; adults: number; children: number; notes?: string; termsAccepted: boolean;
+    },
+  ) {
+    if (!dto.termsAccepted) throw new BadRequestException('Accept the booking terms before continuing');
+    const farmhouseId = await this.liveFarmhouseId(subdomain);
+    const email = dto.email.trim().toLowerCase();
+    const phone = dto.phone.replace(/\D/g, '').slice(-10);
+
+    let user = await this.prisma.user.findUnique({ where: { email }, select: { id: true, role: true, phone: true } });
+    if (user && user.role !== Role.CUSTOMER) {
+      throw new BadRequestException('Please use a personal email for bookings');
+    }
+    if (!user) {
+      user = await this.prisma.user.create({
+        data: { email, name: dto.name.trim(), phone, role: Role.CUSTOMER },
+        select: { id: true, role: true, phone: true },
+      });
+    } else if (!user.phone) {
+      await this.prisma.user.update({ where: { id: user.id }, data: { phone } });
+    }
+
+    const holds = await this.prisma.booking.count({
+      where: { userId: user.id, status: 'PENDING_PAYMENT', createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) } },
+    });
+    if (holds >= 2) {
+      throw new BadRequestException('You already have slots on hold. Finish that payment or wait 15 minutes.');
+    }
+
+    const notes = [`Booked on website (${subdomain}) · ${dto.name.trim()} · ${phone}`, dto.notes?.trim()].filter(Boolean).join('\n');
+    const b: any = await this.bookings.createBooking(
+      {
+        farmhouseId, checkIn: dto.checkIn, checkOut: dto.checkOut, adults: dto.adults, children: dto.children,
+        bookingType: dto.bookingType, notes, termsAcceptedAt: new Date().toISOString(),
+      } as any,
+      user.id,
+    );
+    // Only what the browser needs to open Razorpay.
+    return {
+      id: b.id,
+      totalAmount: Number(b.totalAmount),
+      tokenPaid: Number(b.tokenPaid),
+      createdAt: b.createdAt,
+      razorpayOrderId: b.razorpayOrderId,
+      razorpayKeyId: b.razorpayKeyId,
+    };
+  }
+
+  async verifySitePayment(dto: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }) {
+    const res: any = await this.bookings.verifyPayment(dto as any);
+    const booking = res?.booking;
+    return { ok: true, bookingId: booking?.id ?? null, status: booking?.status ?? null };
+  }
+
   // ───────────── helpers ─────────────
+
+  /**
+   * Which website a host belongs to:
+   *   <sub>.<SITES_ROOT_DOMAIN>  -> by subdomain
+   *   <sub>.localhost            -> by subdomain (local development only)
+   *   anything else              -> by custom domain, with or without "www."
+   */
+  private whereForHost(host: string): Prisma.WebsiteWhereInput {
+    const root = (process.env.SITES_ROOT_DOMAIN || '').toLowerCase().trim();
+    if (root && host.endsWith('.' + root)) return { subdomain: host.slice(0, -(root.length + 1)) };
+    if (process.env.NODE_ENV !== 'production' && host.endsWith('.localhost')) {
+      return { subdomain: host.slice(0, -'.localhost'.length).replace(/^www\./, '') };
+    }
+    const bare = host.replace(/^www\./, '');
+    return { customDomain: { in: [host, bare, `www.${bare}`] } };
+  }
 
   /** Every host a website can be reached on (cache keys in the sites app). */
   private hostsOf(site: { subdomain: string; customDomain: string | null }) {

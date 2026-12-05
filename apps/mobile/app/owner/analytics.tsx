@@ -98,7 +98,7 @@ export default function MobileOwnerAnalyticsScreen() {
             <ArrowLeft size={20} color={colors.textPrimary} />
           </TouchableOpacity>
           <View>
-            <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
+            <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">
               Business Analytics
             </Text>
             <Text className="text-[11px] text-text-muted font-[Inter_500Medium]">
@@ -179,7 +179,7 @@ export default function MobileOwnerAnalyticsScreen() {
                 Business Health Pulse
               </Text>
             </View>
-            <Text className="text-sm font-[Inter_600SemiBold] text-text-primary dark:text-surface leading-relaxed">
+            <Text className="text-sm font-[Inter_600SemiBold] text-text-primary dark:text-text-primary leading-relaxed">
               {health?.narrative}
             </Text>
 
@@ -218,7 +218,7 @@ export default function MobileOwnerAnalyticsScreen() {
                   <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase">Bookings</Text>
                   <Text className="text-xs">📅</Text>
                 </View>
-                <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-surface mt-1.5">
+                <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mt-1.5">
                   {overview?.totalBookings}
                 </Text>
                 <Text className="text-[9px] text-text-muted mt-0.5">Total placed</Text>
@@ -270,7 +270,7 @@ export default function MobileOwnerAnalyticsScreen() {
                   <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase">Occupancy</Text>
                   <Text className="text-xs">📊</Text>
                 </View>
-                <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-surface mt-1.5">
+                <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mt-1.5">
                   {overview?.occupancyRate}%
                 </Text>
                 <Text className="text-[9px] text-text-muted mt-0.5">{occupancy?.bookedNights}/{occupancy?.totalNights} nights</Text>
@@ -286,8 +286,8 @@ export default function MobileOwnerAnalyticsScreen() {
 
             <View className="space-y-2 pt-1">
               <View className="flex-row justify-between items-center py-1 border-b border-border/40">
-                <Text className="text-xs text-text-primary dark:text-surface font-[Inter_500Medium]">Booking Value</Text>
-                <Text className="text-xs font-[Inter_700Bold] text-text-primary dark:text-surface">
+                <Text className="text-xs text-text-primary dark:text-text-primary font-[Inter_500Medium]">Booking Value</Text>
+                <Text className="text-xs font-[Inter_700Bold] text-text-primary dark:text-text-primary">
                   {formatCurrency(revenue?.totalBookingValue)}
                 </Text>
               </View>
@@ -441,7 +441,7 @@ export default function MobileOwnerAnalyticsScreen() {
               </View>
               {growth.underperformingAlerts.map((alert: any, idx: number) => (
                 <View key={idx} className="space-y-1 pt-1">
-                  <Text className="text-xs font-[Inter_700Bold] text-text-primary dark:text-surface">
+                  <Text className="text-xs font-[Inter_700Bold] text-text-primary dark:text-text-primary">
                     {alert.title}
                   </Text>
                   <Text className="text-[11px] text-text-muted leading-relaxed">
@@ -457,7 +457,7 @@ export default function MobileOwnerAnalyticsScreen() {
             <View className="flex-row justify-between items-center">
               <View className="flex-row items-center gap-2">
                 <Award size={16} color="#10B981" />
-                <Text className="text-xs font-[Inter_700Bold] text-text-primary dark:text-surface">
+                <Text className="text-xs font-[Inter_700Bold] text-text-primary dark:text-text-primary">
                   Guest Retention
                 </Text>
               </View>
@@ -482,7 +482,7 @@ export default function MobileOwnerAnalyticsScreen() {
                 </Text>
                 {growth.repeatCustomers.topLoyalGuests.slice(0, 3).map((g: any, i: number) => (
                   <View key={i} className="flex-row justify-between items-center py-1">
-                    <Text className="text-xs font-[Inter_600SemiBold] text-text-primary dark:text-surface">
+                    <Text className="text-xs font-[Inter_600SemiBold] text-text-primary dark:text-text-primary">
                       {g.name} ({g.visits} stays)
                     </Text>
                     <Text className="text-xs font-[Inter_700Bold] text-emerald-600">

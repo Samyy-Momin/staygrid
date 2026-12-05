@@ -1,1202 +1,552 @@
-import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator, Linking, Platform, Modal, Pressable, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator, Linking, Animated, Share, useWindowDimensions, ScrollView } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
-import { useState, useEffect, useMemo, useCallback } from "react";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { Calendar as RNCalendar, DateData } from "react-native-calendars";
-import { useFavoriteStore } from "../../lib/store";
-import {
-  MapPin, Star, Heart, Users, Bed, Wifi, Coffee, Car, Droplet, Tv, Check, Flame, Map as MapIcon, Calendar, ArrowLeft, ExternalLink, Navigation, CheckCircle2, ChevronLeft, ChevronRight, Droplets, Speaker, Mic, Dice5, Phone, Accessibility, Gamepad2, Sparkles, Trees, Target, Grid, Circle, X, Sun, Moon, ShieldCheck, Play, Film
-} from "lucide-react-native";
+import { useState, useMemo, useCallback, useRef } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
+import {
+  MapPin, Star, Heart, Users, BedDouble, ChevronLeft, ChevronRight, Share2, Phone, Navigation, ShieldCheck, Droplets, Tent, Snowflake, Film, Wallet, BadgeCheck,
+} from "lucide-react-native";
+import { useFavoriteStore } from "../../lib/store";
 import { getApiUrl, getFullImageUrl } from "../../lib/config";
 import { useThemeColors } from "../../lib/theme-colors";
 import { mixpanel } from "../../lib/mixpanel";
-
-import { parseISO, format, addDays, eachDayOfInterval, isBefore } from 'date-fns';
+import { formatINR, tokenFor } from "../../lib/format";
+import { tapLight } from "../../lib/haptics";
+import { PhotoCarousel, GalleryItem } from "../../components/ui/PhotoCarousel";
+import { PhotoViewer } from "../../components/ui/PhotoViewer";
+import { GradientScrim } from "../../components/ui/GradientScrim";
+import { RatingPill } from "../../components/ui/RatingPill";
+import { MediaCover } from "../../components/ui/MediaCover";
+import { StickyCTA } from "../../components/ui/StickyCTA";
+import { FarmhouseCard } from "../../components/ui/FarmhouseCard";
+import { buildAmenities } from "../../components/farmhouse/amenities";
+import { AmenitiesSheet } from "../../components/farmhouse/AmenitiesSheet";
+import { AvailabilityStrip } from "../../components/farmhouse/AvailabilityStrip";
+import { DayTimeline } from "../../components/farmhouse/DayTimeline";
 
 const API_URL = getApiUrl();
-
-const getTodayStr = (): string => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const dayStr = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${dayStr}`;
-};
-
-const formatUtcDateString = (date: Date): string => {
-  const utcDate = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const year = utcDate.getUTCFullYear();
-  const month = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
-  const dayStr = String(utcDate.getUTCDate()).padStart(2, '0');
-  return `${year}-${month}-${dayStr}`;
-};
-
-const addDaysToDateStr = (dateStr: string, days: number): string => {
-  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const utcDate = new Date(Date.UTC(y, m - 1, d + days));
-  const year = utcDate.getUTCFullYear();
-  const month = String(utcDate.getUTCMonth() + 1).padStart(2, '0');
-  const dayStr = String(utcDate.getUTCDate()).padStart(2, '0');
-  return `${year}-${month}-${dayStr}`;
-};
-
-const formatDisplayDate = (dateStr: string | null): string => {
-  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return "Add Date";
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return `${MONTHS[m - 1]} ${d}`;
-};
+const TABS = ["Overview", "Amenities", "Reviews", "Location"] as const;
+type Tab = (typeof TABS)[number];
+const AMENITY_PREVIEW = 8;
+const REVIEW_PREVIEW = 6;
 
 export default function FarmhouseDetailScreen() {
-  const { id } = useLocalSearchParams();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
+  const { width: W, height: H } = useWindowDimensions();
+  const heroH = Math.min(Math.round(H * 0.56), 500);
+
   const [farmhouse, setFarmhouse] = useState<any>(null);
-  const [nearbyFarmhouses, setNearbyFarmhouses] = useState<any[]>([]);
+  const [nearby, setNearby] = useState<any[]>([]);
+  const [bookedDates, setBookedDates] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [showCalendar, setShowCalendar] = useState(false);
 
-  const fetchFarmhouse = useCallback(async () => {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const [amenitiesOpen, setAmenitiesOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>("Overview");
+  const [headerOn, setHeaderOn] = useState(false);
+
+  const toggleFavorite = useFavoriteStore((s) => s.toggleFavorite);
+  const isFavorite = useFavoriteStore((s) => s.isFavorite(id as string));
+
+  // ---- data ---------------------------------------------------------------
+  const tracked = useRef(false);
+  const loadBookedDates = useCallback(() => {
+    if (!id) return;
+    fetch(`${API_URL}/api/bookings/booked-dates?farmhouseId=${id}`)
+      .then((r) => r.json())
+      .then((d) => setBookedDates(Array.isArray(d) ? d : []))
+      .catch(() => {});
+  }, [id]);
+
+  const load = useCallback(async () => {
     if (!id) return;
     try {
       const res = await fetch(`${API_URL}/api/farmhouses/${id}`);
-      if (!res.ok) throw new Error("Failed to fetch");
+      if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
       setFarmhouse(data);
+      setError("");
 
-      const nearbyRes = await fetch(`${API_URL}/api/farmhouses?limit=10`).catch(() => null);
-      if (nearbyRes?.ok) {
-        const nearbyData = await nearbyRes.json();
-        const list = Array.isArray(nearbyData.data) ? nearbyData.data : (Array.isArray(nearbyData) ? nearbyData : []);
-        setNearbyFarmhouses(list.filter((f: any) => f.id !== id));
+      if (!tracked.current) {
+        tracked.current = true;
+        mixpanel.track("farmhouse_viewed", {
+          farmhouse_id: id, farmhouse_title: data?.title, city: data?.city, state: data?.state,
+          price_12h: data?.price12Hours, price_24h: data?.price24Hours, has_pool: data?.hasPool, has_turf: data?.hasTurf,
+        });
+        fetch(`${API_URL}/api/admin/marketing/event`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ farmhouseId: id, eventType: "VIEW_FARMHOUSE" }),
+        }).catch(() => null);
       }
-    } catch (err) {
+
+      // Same city first; fall back to any stays if the city has none.
+      const cityQ = data?.city ? `&city=${encodeURIComponent(data.city)}` : "";
+      const pick = async (url: string) => {
+        const r = await fetch(url).catch(() => null);
+        if (!r?.ok) return [];
+        const j = await r.json();
+        const list = Array.isArray(j.data) ? j.data : Array.isArray(j) ? j : [];
+        return list.filter((x: any) => x.id !== id && x.isActive !== false);
+      };
+      let list = await pick(`${API_URL}/api/farmhouses?limit=10${cityQ}`);
+      if (list.length === 0 && cityQ) list = await pick(`${API_URL}/api/farmhouses?limit=10`);
+      setNearby(list);
+    } catch {
       setError("Could not load farmhouse details.");
     } finally {
       setLoading(false);
     }
   }, [id]);
 
+  // One loader, run on focus, so a newly written review shows up on return.
   useFocusEffect(
     useCallback(() => {
-      fetchFarmhouse();
-    }, [fetchFarmhouse])
+      load();
+      loadBookedDates();
+    }, [load, loadBookedDates])
   );
 
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
-  const [bookingType, setBookingType] = useState<'12H' | '24H' | 'CUSTOM' | null>(null);
-  const [startDate, setStartDate] = useState<string | null>(null);
-  const [endDate, setEndDate] = useState<string | null>(null);
-  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
-  const [checkOutTime, setCheckOutTime] = useState<string | null>(null);
-  const [availableSlots, setAvailableSlots] = useState<string[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
-  const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
-  const [bookedDates, setBookedDates] = useState<string[]>([]);
+  // ---- derived ------------------------------------------------------------
+  const photoCount = (farmhouse?.photos || []).filter(Boolean).length;
+  const gallery: GalleryItem[] = useMemo(() => {
+    const photos: GalleryItem[] = (farmhouse?.photos || []).filter(Boolean).map((p: string) => ({ kind: "photo", uri: getFullImageUrl(p) }));
+    const vids: GalleryItem[] = (farmhouse?.exploreMedia || [])
+      .filter((m: any) => m?.mediaUrl)
+      .map((m: any) => ({ kind: "video", media: { ...m, farmhouse: { title: farmhouse?.title, photos: farmhouse?.photos } } }));
+    const all = [...photos, ...vids];
+    return all.length ? all : [{ kind: "photo", uri: getFullImageUrl(null) }];
+  }, [farmhouse]);
+  const reels = gallery.slice(photoCount).filter((g): g is Extract<GalleryItem, { kind: "video" }> => g.kind === "video");
 
-  useEffect(() => {
-    if (id && showCalendar) {
-      fetch(`${API_URL}/api/bookings/booked-dates?farmhouseId=${id}`)
-        .then(res => res.json())
-        .then(data => setBookedDates(Array.isArray(data) ? data : []))
-        .catch(err => console.error("Error fetching booked dates:", err));
-    }
-  }, [id, showCalendar]);
+  const amenities = useMemo(() => buildAmenities(farmhouse), [farmhouse]);
 
-  const toggleFavorite = useFavoriteStore((state) => state.toggleFavorite);
-  const isFavorite = useFavoriteStore((state) => state.isFavorite(id as string));
-  const colors = useThemeColors();
+  // ---- scroll + tabs ------------------------------------------------------
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const scrollRef = useRef<any>(null);
+  const sectionY = useRef<Record<Tab, number>>({ Overview: 0, Amenities: 0, Reviews: 0, Location: 0 });
+  const contentY = useRef(0);
+  const headerH = insets.top + 52 + 44;
 
-  const handleOpenModal = () => {
-    setWizardStep(1);
-    setBookingType(null);
-    setStartDate(null);
-    setEndDate(null);
-    setSelectedSlot(null);
-    setCheckOutTime(null);
-    setAvailableSlots([]);
-    setShowCalendar(true);
+  const onScroll = Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+    useNativeDriver: true,
+    listener: (e: any) => {
+      const raw = e.nativeEvent.contentOffset.y;
+      const show = raw > heroH - 120;
+      setHeaderOn((prev) => (prev === show ? prev : show));
+      const y = raw + headerH + 8;
+      let current: Tab = "Overview";
+      for (const t of TABS) if (sectionY.current[t] && y >= sectionY.current[t]) current = t;
+      setActiveTab((prev) => (prev === current ? prev : current));
+    },
+  });
+
+  const jumpTo = (t: Tab) => {
+    tapLight();
+    scrollRef.current?.scrollTo({ y: Math.max(0, sectionY.current[t] - headerH), animated: true });
+  };
+  // Sections live inside the content card, so add the card's own offset.
+  const mark = (t: Tab) => (e: any) => {
+    sectionY.current[t] = contentY.current + e.nativeEvent.layout.y;
   };
 
-  useEffect(() => {
-    const fetchFarmhouse = async () => {
-      try {
-        const res = await fetch(`${API_URL}/api/farmhouses/${id}`);
-        if (!res.ok) throw new Error("Failed to fetch");
-        const data = await res.json();
-        setFarmhouse(data);
+  const headerOpacity = scrollY.interpolate({ inputRange: [heroH - 160, heroH - 80], outputRange: [0, 1], extrapolate: "clamp" });
+  const heroScale = scrollY.interpolate({ inputRange: [-220, 0], outputRange: [1.5, 1], extrapolateRight: "clamp" });
+  const heroShift = scrollY.interpolate({ inputRange: [-220, 0, heroH], outputRange: [-110, 0, heroH * 0.35], extrapolate: "clamp" });
 
-        // Mixpanel Event Tracking
-        mixpanel.track("farmhouse_viewed", {
-          farmhouse_id: id,
-          farmhouse_title: data?.title,
-          city: data?.city,
-          state: data?.state,
-          price_12h: data?.price12Hours,
-          price_24h: data?.price24Hours,
-          has_pool: data?.hasPool,
-          has_turf: data?.hasTurf,
-        });
-
-        // Silent Event Logging for Marketing Analytics
-        fetch(`${API_URL}/api/admin/marketing/event`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ farmhouseId: id, eventType: "VIEW_FARMHOUSE" }),
-        }).catch(() => null);
-
-        const nearbyRes = await fetch(`${API_URL}/api/farmhouses?limit=10`).catch(() => null);
-        if (nearbyRes?.ok) {
-          const nearbyData = await nearbyRes.json();
-          const list = Array.isArray(nearbyData.data) ? nearbyData.data : (Array.isArray(nearbyData) ? nearbyData : []);
-          setNearbyFarmhouses(list.filter((f: any) => f.id !== id));
-        }
-      } catch (err) {
-        setError("Could not load farmhouse details.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchFarmhouse();
-  }, [id]);
-
-  // Fetch availability when startDate or bookingType changes in step 3
-  useEffect(() => {
-    if (!showCalendar || !startDate || !id || !bookingType || bookingType === 'CUSTOM' || wizardStep !== 3) {
-      return;
-    }
-    let active = true;
-    setLoadingSlots(true);
-    fetch(`${API_URL}/api/bookings/availability?farmhouseId=${id}&date=${startDate}&type=${bookingType}`)
-      .then(res => res.json())
-      .then(data => {
-        if (!active) return;
-        const slots = Array.isArray(data) ? data : [];
-        setAvailableSlots(slots);
-      })
-      .catch(err => { if (active) console.error("Error fetching slots:", err); })
-      .finally(() => { if (active) setLoadingSlots(false); });
-    return () => { active = false; };
-  }, [startDate, bookingType, showCalendar, id, wizardStep]);
-
-  useEffect(() => {
-    if (!showCalendar && pendingNavigation) {
-      if (Platform.OS !== 'ios') {
-        const url = pendingNavigation;
-        setPendingNavigation(null);
-        router.push(url as any);
-      }
-    }
-  }, [showCalendar, pendingNavigation, router]);
-
-  const openNativeMaps = () => {
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${farmhouse.latitude},${farmhouse.longitude}`;
-    Linking.openURL(url);
+  const openBooking = (date?: string) => {
+    router.push({ pathname: "/book/[id]", params: date ? { id: id as string, date } : { id: id as string } });
   };
 
-  const formatPrice = (price: string | number) => {
-    if (!price) return '0';
-    return new Intl.NumberFormat('en-IN').format(Number(price));
+  const share = () => {
+    if (!farmhouse) return;
+    Share.share({
+      message: `${farmhouse.title} · ${[farmhouse.city, farmhouse.state].filter(Boolean).join(", ")} — from ₹${formatINR(farmhouse.price12Hours || farmhouse.price24Hours)} on StayGrid`,
+    }).catch(() => {});
   };
 
-  const handleSelectSlot = (slot: string) => {
-    setSelectedSlot(slot);
-    if (!startDate) return;
-
-    if (bookingType === '12H') {
-      if (slot.includes('10:00 PM') || slot.includes('22:00')) {
-        setEndDate(addDaysToDateStr(startDate, 1));
-        setCheckOutTime('9:00 AM'); // 11 Hours Stay (10 PM to 9 AM)
-      } else {
-        setEndDate(startDate);
-        setCheckOutTime('9:00 PM'); // 11 Hours Stay (10 AM to 9 PM)
-      }
-    } else if (bookingType === '24H') {
-      setEndDate(addDaysToDateStr(startDate, 1));
-      if (slot.includes('10:00 AM')) {
-        setCheckOutTime('9:00 AM'); // 23 Hours Stay (10 AM to 9 AM next day)
-      } else if (slot.includes('10:00 PM')) {
-        setCheckOutTime('9:00 PM'); // 23 Hours Stay (10 PM to 9 PM next day)
-      } else {
-        setCheckOutTime(slot);
-      }
-    }
-    setWizardStep(4);
-  };
-
-  const handleDayPress = (day: DateData) => {
-    const selected = day.dateString;
-    console.log(`[BOOKING_DEBUG] Day pressed: ${selected}, step: ${wizardStep}, mode: ${bookingType}`);
-
-    if (bookingType === 'CUSTOM') {
-      if (!startDate || (startDate && endDate)) {
-        setStartDate(selected);
-        setEndDate(null);
-      } else if (selected <= startDate) {
-        setStartDate(selected);
-        setEndDate(null);
-      } else {
-        setEndDate(selected);
-        setWizardStep(4);
-      }
-    } else {
-      setStartDate(selected);
-      setAvailableSlots([]);
-      setLoadingSlots(true);
-      setWizardStep(3);
-    }
-  };
-
-  const markedDates = useMemo(() => {
-    if (!startDate) return {};
-    const marked: Record<string, any> = {};
-
-    if (!endDate || startDate === endDate) {
-      marked[startDate] = { startingDay: true, endingDay: true, color: colors.accentBlue, textColor: 'white' };
-      return marked;
-    }
-
-    let curr = startDate;
-    let guard = 0;
-    while (curr && curr <= endDate && guard < 90) {
-      if (curr === startDate) {
-        marked[curr] = { startingDay: true, color: colors.accentBlue, textColor: 'white' };
-      } else if (curr === endDate) {
-        marked[curr] = { endingDay: true, color: colors.accentBlue, textColor: 'white' };
-      } else {
-        marked[curr] = { color: colors.isDark ? '#1E293B' : '#E0F2FE', textColor: colors.accentBlue };
-      }
-      if (curr === endDate) break;
-      curr = addDaysToDateStr(curr, 1);
-      guard++;
-    }
-    return marked;
-  }, [startDate, endDate, colors]);
-
-  const minDate = useMemo(() => getTodayStr(), []);
-
-  const calendarTheme = useMemo(() => ({
-    backgroundColor: 'transparent',
-    calendarBackground: 'transparent',
-    textSectionTitleColor: colors.textMuted,
-    selectedDayBackgroundColor: colors.accentBlue,
-    selectedDayTextColor: '#FBFBF9',
-    todayTextColor: colors.accentBlue,
-    dayTextColor: colors.textPrimary,
-    textDisabledColor: colors.border,
-    dotColor: colors.accentBlue,
-    monthTextColor: colors.textPrimary,
-    indicatorColor: colors.accentBlue,
-    textDayFontFamily: 'Inter_500Medium',
-    textMonthFontFamily: 'Inter_700Bold',
-    textDayHeaderFontFamily: 'Inter_600SemiBold',
-  }), [colors]);
-
+  // ---- states -------------------------------------------------------------
   if (loading) {
     return (
-      <View className="flex-1 bg-surface dark:bg-surface items-center justify-center">
-        <ActivityIndicator size="large" color={colors.accentPrimary} />
+      <View className="flex-1 bg-surface">
+        <View style={{ height: heroH }} className="bg-border" />
+        <View className="p-5">
+          <View className="h-4 w-32 bg-border rounded-full mb-3" />
+          <View className="h-7 w-64 bg-border rounded-full mb-6" />
+          <ActivityIndicator color={colors.accentPrimary} />
+        </View>
       </View>
     );
   }
 
   if (error || !farmhouse) {
     return (
-      <View className="flex-1 bg-surface dark:bg-surface items-center justify-center">
-        <Text className="text-text-muted font-[Inter_500Medium]">{error || "Farmhouse not found"}</Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-4 px-6 py-2 bg-accent-primary rounded-full">
-          <Text className="text-white font-[Inter_600SemiBold]">Go Back</Text>
-        </TouchableOpacity>
+      <View className="flex-1 bg-surface items-center justify-center px-8">
+        <Text className="text-text-muted font-[Inter_500Medium] text-center">{error || "Farmhouse not found"}</Text>
+        <View className="flex-row gap-3 mt-5">
+          <TouchableOpacity onPress={() => router.back()} className="px-6 py-3 rounded-full border border-border">
+            <Text className="text-text-primary font-[Inter_600SemiBold]">Go back</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => { setLoading(true); load(); }} className="px-6 py-3 bg-accent-primary rounded-full">
+            <Text className="text-white font-[Inter_600SemiBold]">Retry</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
 
-  const fullAddress = [farmhouse.streetAddress, farmhouse.city, farmhouse.state, farmhouse.postalCode, farmhouse.country].filter(Boolean).join(", ");
-  const bhkString = `${farmhouse.roomCount} BHK Farmhouse`;
+  const f = farmhouse;
+  const place = [f.city, f.state].filter(Boolean).join(", ");
+  const fromPrice = Number(f.price12Hours || f.price24Hours) || 0;
+  const fromUnit = f.price12Hours ? "12h" : "24h";
+  const lockAmount = tokenFor(f, fromPrice);
+  const reviews: any[] = f.reviews || [];
+  const reviewCount = Number(f.reviewCount) || reviews.length;
+  const hasCoords = f.latitude != null && f.longitude != null && Number.isFinite(Number(f.latitude)) && Number.isFinite(Number(f.longitude));
+
+  const highlights = [
+    f.hasPool && { Icon: Droplets, color: colors.accentTeal, text: f.poolSize ? `${f.poolSize} ft pool` : "Private pool" },
+    f.hasTurf && { Icon: Tent, color: colors.accentNature, text: "Turf" },
+    f.capacity && { Icon: Users, color: colors.accentBlue, text: `Up to ${f.capacity} guests` },
+    f.roomCount && { Icon: BedDouble, color: colors.accentBlue, text: `${f.roomCount} BHK` },
+    f.acRoomCount > 0 && { Icon: Snowflake, color: colors.accentBlue, text: `${f.acRoomCount} AC rooms` },
+  ].filter(Boolean) as { Icon: any; color: string; text: string }[];
+
+  const toggleFav = () => {
+    tapLight();
+    toggleFavorite(id as string);
+  };
 
   return (
-    <View className="flex-1 bg-surface dark:bg-surface">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 140 }}>
-        {/* Full-bleed Header Image with Dynamic Photo Badge (Image 2) */}
-        <View className="relative w-full h-80 bg-surface">
-          <Image
-            source={{ uri: getFullImageUrl(farmhouse.photos?.[0]) }}
-            className="w-full h-full"
-            resizeMode="cover"
-          />
-          <View className="absolute top-0 w-full h-full bg-black/10" />
-
-          <SafeAreaView style={{ position: 'absolute', top: 0, left: 0, right: 0 }} className="flex-row justify-between px-4 pt-2">
-            <TouchableOpacity onPress={() => router.back()} className="w-11 h-11 bg-surface/20 dark:bg-black/40 backdrop-blur-xl rounded-full items-center justify-center border border-white/20">
-              <ChevronLeft size={24} color="#FBFBF9" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => toggleFavorite(id as string)}
-              className="w-11 h-11 bg-surface/20 dark:bg-black/40 backdrop-blur-xl rounded-full items-center justify-center border border-white/20"
-            >
-              <Heart size={20} color={isFavorite ? "#f43f5e" : "#FBFBF9"} fill={isFavorite ? "#f43f5e" : "transparent"} />
-            </TouchableOpacity>
-          </SafeAreaView>
-
-          {/* Dynamic Photo Index Badge (Only rendered if > 1 photo) */}
-          {Array.isArray(farmhouse.photos) && farmhouse.photos.length > 1 && (
-            <View className="absolute bottom-12 right-4 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full flex-row items-center border border-white/20">
-              <Text className="text-white text-xs font-[Inter_700Bold]">1 / {farmhouse.photos.length}</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Content Container (matching Image 2) */}
-        <View className="px-5 py-6 bg-surface dark:bg-surface -mt-8 rounded-t-[2.5rem]">
-          {/* Header & Quick Intro */}
-          <View className="mb-2">
-            <View className="flex-row items-center mb-1">
-              <MapPin size={13} color="#0066CC" style={{ marginRight: 4 }} />
-              <Text className="text-[#0066CC] font-[Inter_700Bold] text-xs uppercase tracking-widest">
-                {[farmhouse.city, farmhouse.state].filter(Boolean).join(", ") || 'ALIBAUG, KONKAN COAST'}
-              </Text>
-            </View>
-            <Text className="text-3xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface leading-tight mb-2.5 tracking-tight">
-              {farmhouse.title}
-            </Text>
-
-            {/* Badges Row - Unified sleek grey borders */}
-            <View className="flex-row items-center flex-wrap gap-2 mb-3">
-              <View className="flex-row items-center bg-surface dark:bg-surface px-3 py-1.5 rounded-full border border-border dark:border-border">
-                <Star size={12} color="#F59E0B" fill="#F59E0B" style={{ marginRight: 4 }} />
-                <Text className="text-text-primary dark:text-surface font-[Inter_700Bold] text-xs">4.9 <Text className="text-text-muted font-[Inter_400Regular]">(210)</Text></Text>
+    <View className="flex-1 bg-surface">
+      <Animated.ScrollView
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 130 }}
+      >
+        {/* ---------- HERO: every photo + reel, swipeable, tap for full screen ---------- */}
+        <Animated.View style={{ height: heroH, transform: [{ translateY: heroShift }, { scale: heroScale }] }}>
+          <PhotoCarousel items={gallery} width={W} height={heroH} onPressItem={setViewerIndex} dotsBottom={44} />
+          <GradientScrim from="both" strength={0.8} />
+          <View pointerEvents="none" className="absolute left-0 right-0 px-5" style={{ bottom: 64 }}>
+            {place ? (
+              <View className="flex-row items-center mb-1">
+                <MapPin size={13} color="#FFFFFF" />
+                <Text className="ml-1 text-white/90 text-xs font-[Inter_700Bold] uppercase tracking-widest">{place}</Text>
               </View>
-              <View className="flex-row items-center bg-surface dark:bg-surface px-3 py-1.5 rounded-full border border-border dark:border-border">
-                <Users size={12} color="#9CA3AF" style={{ marginRight: 4 }} />
-                <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold] text-xs">Up to {farmhouse.capacity || 30}</Text>
-              </View>
-              <View className="flex-row items-center bg-surface dark:bg-surface px-3 py-1.5 rounded-full border border-border dark:border-border">
-                <ShieldCheck size={12} color="#10B981" style={{ marginRight: 4 }} />
-                <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold] text-xs">Verified Host</Text>
-              </View>
+            ) : null}
+            <Text className="text-white text-[30px] leading-9 font-[Inter_800ExtraBold] mb-2" numberOfLines={2}>{f.title}</Text>
+            <View className="flex-row items-center gap-2">
+              <RatingPill rating={f.avgRating} count={reviewCount} />
+              {f.isTrusted ? (
+                <View className="flex-row items-center bg-black/55 border border-white/20 px-2.5 py-1 rounded-full">
+                  <BadgeCheck size={11} color="#10B981" />
+                  <Text className="ml-1 text-white text-[11px] font-[Inter_700Bold]">Trusted host</Text>
+                </View>
+              ) : null}
             </View>
           </View>
+        </Animated.View>
 
-          {/* Core Bento Grid - Row 1 (Stats & Main Price) */}
-          <View className="flex-row flex-wrap justify-between mb-3">
-            {/* Pricing Bento Block */}
-            <View className="w-full bg-surface dark:bg-surface p-4 rounded-[24px] mb-3 border border-border dark:border-border shadow-sm">
-              <View className="flex-row justify-between items-center mb-3">
-                <Text className="text-text-primary dark:text-surface font-[Inter_800ExtraBold] text-base">Pricing Options</Text>
-                <View className="bg-[#0066CC]/10 px-2.5 py-1 rounded-full border border-[#0066CC]/20">
-                  <Text className="text-[#0066CC] font-[Inter_700Bold] text-[10px] uppercase tracking-wider">Best Value Rates</Text>
-                </View>
-              </View>
-              <View className="flex-row justify-between items-center py-2 border-b border-border/40 mb-2">
-                <View>
-                  <Text className="text-text-primary dark:text-surface font-[Inter_700Bold] text-sm">12 Hours Stay</Text>
-                  <Text className="text-text-muted font-[Inter_500Medium] text-xs">Day / Night Slot (10 AM–9 PM or 10 PM–9 AM)</Text>
-                </View>
-                <Text className="font-[Inter_800ExtraBold] text-[#0066CC] text-lg">₹{formatPrice(farmhouse.price12Hours)}</Text>
-              </View>
-              <View className="flex-row justify-between items-center py-2">
-                <View>
-                  <Text className="text-text-primary dark:text-surface font-[Inter_700Bold] text-sm">24 Hours Stay (Overnight)</Text>
-                  <Text className="text-text-muted font-[Inter_500Medium] text-xs">Full Day & Night Access</Text>
-                </View>
-                <Text className="font-[Inter_800ExtraBold] text-[#10B981] text-lg">₹{formatPrice(farmhouse.price24Hours)}</Text>
-              </View>
-            </View>
-
-            {/* Quick Stats Bento Blocks - Small squares */}
-            <View className="w-[48%] bg-surface dark:bg-surface p-4 rounded-[24px] mb-4 items-center justify-center border border-border dark:border-border">
-              <View style={{ marginBottom: 6 }}>
-                <Users size={22} color="#0066CC" />
-              </View>
-              <Text className="font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-lg">{farmhouse.capacity || 0}</Text>
-              <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase tracking-wider mt-0.5">Avg Guests</Text>
-            </View>
-
-            <View className="w-[48%] bg-surface dark:bg-surface p-4 rounded-[24px] mb-4 items-center justify-center border border-border dark:border-border">
-              <View style={{ marginBottom: 6 }}>
-                <Bed size={22} color="#0066CC" />
-              </View>
-              <Text className="font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-lg">{farmhouse.roomCount || 0}</Text>
-              <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase tracking-wider mt-0.5">Bedrooms</Text>
-            </View>
-          </View>
-
-          {/* 🎬 Video Tour & Host Reels Section (Private & Instagram Videos) */}
-          {Array.isArray(farmhouse.exploreMedia) && farmhouse.exploreMedia.length > 0 && (
-            <View className="mb-6">
-              <View className="flex-row items-center justify-between mb-3">
-                <View className="flex-row items-center gap-2">
-                  <Film size={18} color="#0066CC" />
-                  <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
-                    Video Tour & Host Reels
-                  </Text>
-                </View>
-                <View className="bg-[#0066CC]/10 px-2.5 py-1 rounded-full border border-[#0066CC]/20">
-                  <Text className="text-[#0066CC] font-[Inter_700Bold] text-[10px] uppercase">Official Tour</Text>
-                </View>
-              </View>
-
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-                {farmhouse.exploreMedia.map((media: any) => (
-                  <TouchableOpacity
-                    key={media.id}
-                    onPress={() => router.push("/explore")}
-                    activeOpacity={0.9}
-                    className="w-32 h-52 bg-black rounded-2xl overflow-hidden relative border border-border/40 shadow-sm"
-                  >
-                    <Image source={{ uri: media.thumbnailUrl || media.mediaUrl }} className="w-full h-full object-cover" />
-                    <View className="absolute top-2 left-2 bg-black/60 p-1.5 rounded-full border border-white/20">
-                      <Play size={10} color="#FFFFFF" fill="#FFFFFF" />
-                    </View>
-                    <View className="absolute bottom-0 inset-x-0 p-2 bg-gradient-to-t from-black/90 to-transparent">
-                      <Text className="text-[10px] font-bold text-white" numberOfLines={2}>
-                        {media.caption || "Watch Video Tour"}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
+        {/* ---------- CONTENT ---------- */}
+        <View onLayout={(e) => { contentY.current = e.nativeEvent.layout.y; }} className="bg-surface -mt-7 rounded-t-[28px] pt-5">
+          {/* OVERVIEW */}
+          <View onLayout={mark("Overview")} className="px-5">
+            {highlights.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5 mb-5" contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+                {highlights.map((h) => (
+                  <View key={h.text} className="flex-row items-center bg-card border border-border rounded-full px-3.5 py-2">
+                    <h.Icon size={15} color={h.color} />
+                    <Text className="ml-1.5 text-xs font-[Inter_700Bold] text-text-primary">{h.text}</Text>
+                  </View>
                 ))}
               </ScrollView>
-            </View>
-          )}
-
-          {/* Outdoor & Features Section (Strictly 2 Rows Layout) */}
-          <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-3">Outdoor & Features</Text>
-          
-          {/* Row 1: Swimming Pool */}
-          {farmhouse.hasPool ? (
-            <View className="w-full bg-surface dark:bg-surface p-4 rounded-[24px] border border-border dark:border-border mb-3 shadow-sm">
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center">
-                  <View className="w-10 h-10 bg-[#0066CC]/15 rounded-full items-center justify-center mr-3">
-                    <Droplets size={20} color="#0066CC" />
-                  </View>
-                  <View>
-                    <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-base">Swimming Pool</Text>
-                    <Text className="font-[Inter_500Medium] text-text-muted text-xs">Size: {farmhouse.poolSize || '20x15'} ft</Text>
-                  </View>
-                </View>
-                {farmhouse.poolType && farmhouse.poolType !== 'NONE' && (
-                  <View className="bg-[#0066CC]/10 px-3 py-1 rounded-full border border-[#0066CC]/20">
-                    <Text className="font-[Inter_700Bold] text-[#0066CC] text-[11px]">Baby Pool</Text>
-                  </View>
-                )}
-              </View>
-            </View>
-          ) : null}
-
-          {/* Row 2: All Outdoor Features Pills in a single horizontal scroll row */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-6" contentContainerStyle={{ paddingRight: 16 }}>
-            {farmhouse.hasTurf && (
-              <View className="bg-surface dark:bg-surface px-4 py-3 rounded-2xl flex-row items-center mr-3 border border-border dark:border-border">
-                <Check size={16} color="#10B981" style={{ marginRight: 6 }} />
-                <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-xs">Turf Ground</Text>
-              </View>
-            )}
-            {farmhouse.hasRainDance && (
-              <View className="bg-surface dark:bg-surface px-4 py-3 rounded-2xl flex-row items-center mr-3 border border-border dark:border-border">
-                <Droplet size={16} color="#0066CC" style={{ marginRight: 6 }} />
-                <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-xs">Rain Dance</Text>
-              </View>
-            )}
-            {farmhouse.hasPlayArea && (
-              <View className="bg-surface dark:bg-surface px-4 py-3 rounded-2xl flex-row items-center mr-3 border border-border dark:border-border">
-                <Sparkles size={16} color="#F59E0B" style={{ marginRight: 6 }} />
-                <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-xs">Kids Play Area</Text>
-              </View>
-            )}
-            {farmhouse.hasGardenArea && (
-              <View className="bg-surface dark:bg-surface px-4 py-3 rounded-2xl flex-row items-center mr-3 border border-border dark:border-border">
-                <Trees size={16} color="#10B981" style={{ marginRight: 6 }} />
-                <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-xs">Garden Lawn</Text>
-              </View>
-            )}
-            {farmhouse.hasCricket && (
-              <View className="bg-surface dark:bg-surface px-4 py-3 rounded-2xl flex-row items-center mr-3 border border-border dark:border-border">
-                <Check size={16} color="#10B981" style={{ marginRight: 6 }} />
-                <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-xs">Cricket Kit</Text>
-              </View>
-            )}
-            {farmhouse.hasBadminton && (
-              <View className="bg-surface dark:bg-surface px-4 py-3 rounded-2xl flex-row items-center mr-3 border border-border dark:border-border">
-                <Check size={16} color="#10B981" style={{ marginRight: 6 }} />
-                <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-xs">Badminton Court</Text>
-              </View>
-            )}
-          </ScrollView>
-
-          {/* Indoor Details Bento Box */}
-          <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-4">Indoor Details</Text>
-          <View className="bg-surface dark:bg-surface rounded-[24px] p-5 mb-8 border border-border dark:border-border">
-            <View className="flex-row flex-wrap justify-between">
-              <StatBoxMini label="AC Rooms" value={farmhouse.acRoomCount || 0} />
-              <StatBoxMini label="Non-AC" value={farmhouse.nonAcRoomCount || 0} />
-              <StatBoxMini label="Halls" value={farmhouse.hallCount || 0} />
-              <StatBoxMini label="Balconies" value={farmhouse.balconyCount || 0} />
-            </View>
-            <View className="h-px bg-surface dark:bg-surface my-4" />
-            <View className="flex-row justify-between items-center mb-2">
-              <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] text-sm">Single Beds</Text>
-              <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-base">{farmhouse.singleBedCount || 0}</Text>
-            </View>
-            <View className="flex-row justify-between items-center mb-2">
-              <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] text-sm">Double Beds</Text>
-              <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-base">{farmhouse.doubleBedCount || 0}</Text>
-            </View>
-            <View className="flex-row justify-between items-center mb-2">
-              <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] text-sm">Extra Mattresses</Text>
-              <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-base">{farmhouse.extraMattressCount || 0}</Text>
-            </View>
-            <View className="flex-row justify-between items-center mb-2">
-              <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] text-sm">Sofas</Text>
-              <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-base">{farmhouse.sofaCount || 0}</Text>
-            </View>
-            <View className="flex-row justify-between items-center">
-              <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] text-sm">Terraces</Text>
-              <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface text-base">{farmhouse.terraceCount || 0}</Text>
-            </View>
-          </View>
-
-          {/* Entertainment & Kitchen (Royal Purple Bento) */}
-          <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-4">Features & Entertainment</Text>
-          <View className="w-full bg-surface dark:bg-surface p-5 rounded-[24px] mb-8 border border-border dark:border-border">
-            <View className="flex-row flex-wrap gap-2">
-              {farmhouse.hasWifi && <PillBadge icon={<Wifi size={14} color="#0066CC" />} text="High-Speed WiFi" />}
-              {farmhouse.hasTv && <PillBadge icon={<Tv size={14} color="#0066CC" />} text="Smart TV" />}
-              {farmhouse.hasKitchen && <PillBadge icon={<Coffee size={14} color="#0066CC" />} text="Kitchen Access" />}
-              {farmhouse.hasFridge && <PillBadge icon={<Droplet size={14} color="#0066CC" />} text="Refrigerator" />}
-              {farmhouse.hasRoWater && <PillBadge icon={<Droplet size={14} color="#0066CC" />} text="RO Water Purifier" />}
-              {farmhouse.hasGas && <PillBadge icon={<Flame size={14} color="#0066CC" />} text={`Gas Stove ${farmhouse.gasCharge ? `(₹${farmhouse.gasCharge})` : ''}`} />}
-              {farmhouse.hasSpeakers && <PillBadge icon={<Speaker size={14} color="#0066CC" />} text="Sound System" />}
-              {farmhouse.hasMicrophone && <PillBadge icon={<Mic size={14} color="#0066CC" />} text="Karaoke/Mic" />}
-              {farmhouse.hasBbq && <PillBadge icon={<Flame size={14} color="#0066CC" />} text="BBQ Setup" />}
-            </View>
-
-            <View className="h-px bg-surface dark:bg-surface my-4" />
-            <Text className="text-text-primary dark:text-text-muted font-[Inter_700Bold] text-sm mb-3">Indoor & Outdoor Games</Text>
-            <View className="flex-row flex-wrap gap-2">
-              {farmhouse.hasCarom && <PillBadge icon={<Target size={14} color="#0066CC" />} text="Carom" />}
-              {farmhouse.hasChess && <PillBadge icon={<Grid size={14} color="#0066CC" />} text="Chess" />}
-              {farmhouse.has8BallPool && <PillBadge icon={<Circle size={14} color="#0066CC" />} text="8 Ball Pool" />}
-              {farmhouse.hasCricket && <PillBadge icon={<Target size={14} color="#0066CC" />} text="Cricket Bat & Ball" />}
-              {farmhouse.hasBadminton && <PillBadge icon={<Target size={14} color="#0066CC" />} text="Badminton Set" />}
-              {(!farmhouse.hasCarom && !farmhouse.hasChess && !farmhouse.has8BallPool && !farmhouse.hasCricket && !farmhouse.hasBadminton) && (
-                <Text className="font-[Inter_500Medium] text-text-muted text-sm italic">No games listed</Text>
-              )}
-            </View>
-
-            {farmhouse.customAmenities && farmhouse.customAmenities.length > 0 && (
-              <>
-                <View className="h-px bg-surface dark:bg-surface my-4" />
-                <Text className="text-text-primary dark:text-text-muted font-[Inter_700Bold] text-sm mb-3">Additional Custom Amenities</Text>
-                <View className="flex-row flex-wrap gap-2">
-                  {farmhouse.customAmenities.map((amenity: string, idx: number) => (
-                    <PillBadge key={idx} icon={<Sparkles size={14} color="#10B981" />} text={amenity} />
-                  ))}
-                </View>
-              </>
-            )}
-          </View>
-
-          {/* Guest Reviews Section */}
-          <View className="flex-row justify-between items-center mb-4 mt-2">
-            <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">Guest Reviews</Text>
-            <TouchableOpacity
-              className="bg-[#10B981] px-4 py-2 rounded-full flex-row items-center"
-              onPress={() => router.push({ pathname: "/reviews/new", params: { farmhouseId: id } })}
-            >
-              <Star size={12} color="#FFFFFF" fill="#FFFFFF" style={{ marginRight: 4 }} />
-              <Text className="text-white font-[Inter_700Bold] text-xs">Write a Review</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View className="mb-8">
-            <View className="flex-row items-end mb-6">
-              <Text className="text-4xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">{farmhouse.avgRating || farmhouse.averageRating || '4.8'}</Text>
-              <View className="ml-3 mb-1">
-                <View className="flex-row items-center mb-0.5">
-                  <Star size={14} color="#F59E0B" fill="#F59E0B" />
-                  <Star size={14} color="#F59E0B" fill="#F59E0B" />
-                  <Star size={14} color="#F59E0B" fill="#F59E0B" />
-                  <Star size={14} color="#F59E0B" fill="#F59E0B" />
-                  <Star size={14} color="#F59E0B" fill="#F59E0B" />
-                </View>
-                <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] text-sm">Based on {farmhouse.reviewCount || farmhouse.reviews?.length || 0} reviews</Text>
-              </View>
-            </View>
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-4 px-4 pb-2" contentContainerStyle={{ paddingRight: 32 }}>
-              {farmhouse.reviews && farmhouse.reviews.length > 0 ? (
-                farmhouse.reviews.slice(0, 3).map((review: any, index: number) => (
-                  <View key={index} className="w-72 bg-surface dark:bg-surface p-5 rounded-3xl border border-border dark:border-border shadow-sm mr-4">
-                    <View className="flex-row justify-between items-start mb-3">
-                      <View className="flex-row items-center">
-                        <View className="w-10 h-10 rounded-full bg-surface dark:bg-surface items-center justify-center mr-3">
-                          <Text className="text-accent-primary dark:text-text-muted font-[Inter_700Bold]">
-                            {review.user?.name ? review.user.name.charAt(0).toUpperCase() : 'U'}
-                          </Text>
-                        </View>
-                        <View>
-                          <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface">{review.user?.name || 'Guest User'}</Text>
-                          <Text className="text-xs text-text-muted">{new Date(review.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })}</Text>
-                        </View>
-                      </View>
-                      <View className="flex-row bg-surface dark:bg-surface px-2 py-1 rounded-full items-center">
-                        <Star size={10} color="#F59E0B" fill="#F59E0B" />
-                        <Text className="text-warning dark:text-text-muted text-[10px] font-[Inter_700Bold] ml-1">{review.rating}</Text>
-                      </View>
-                    </View>
-                    <Text className="text-text-muted dark:text-text-muted text-sm leading-relaxed" numberOfLines={4}>
-                      {review.comment}
-                    </Text>
-                  </View>
-                ))
-              ) : (
-                <Text className="text-text-muted font-[Inter_500Medium] p-4">No reviews yet. Be the first to write a review!</Text>
-              )}
-            </ScrollView>
-
-            <TouchableOpacity
-              className="mt-4 py-4.5 bg-surface dark:bg-surface rounded-xl items-center border border-border dark:border-border"
-              onPress={() => router.push(`/reviews/${id}`)}
-            >
-              <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold]">Show all {farmhouse.reviewCount || farmhouse.reviews?.length || 0} reviews</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Settings & Contact */}
-          <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-4">Need to Know</Text>
-          <View className="mb-6 space-y-3">
-            <View className="bg-surface dark:bg-surface px-6 py-4 rounded-[20px] flex-row justify-between items-center border border-border dark:border-border mb-3">
-              <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] flex-1">Token Booking Amount</Text>
-              <Text className="font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-lg ml-4">50% Paid Now</Text>
-            </View>
-
-            {farmhouse.isWheelchairAccessible && (
-              <View className="bg-surface dark:bg-surface px-6 py-4 rounded-[20px] flex-row justify-between items-center border border-border dark:border-border mb-3">
-                <View className="flex-row items-center">
-                  <Accessibility size={16} color="#10B981" />
-                  <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] ml-2">Wheelchair Accessible</Text>
-                </View>
-                <Text className="font-[Inter_700Bold] text-success dark:text-success">Yes</Text>
-              </View>
             )}
 
-            <View className="bg-surface dark:bg-surface px-6 py-4 rounded-[20px] border border-border dark:border-border mb-3">
-              <Text className="text-text-muted dark:text-text-muted font-[Inter_500Medium] mb-1">Property Host & Contact</Text>
-              {farmhouse.hostName ? (
-                <Text className="font-[Inter_700Bold] text-accent-primary text-sm mb-3">Host: {farmhouse.hostName}</Text>
+            <AvailabilityStrip farmhouse={f} bookedDates={bookedDates} onSelect={openBooking} />
+
+            <View className="flex-row gap-3 mt-5">
+              {f.price12Hours ? (
+                <PriceBox title="12 hours" sub="10 AM–9 PM or 10 PM–9 AM" weekday={f.price12Hours} weekend={f.weekendPrice12Hours} />
               ) : null}
-              <View className="space-y-2">
-                {(farmhouse.contactNumbers || []).map((num: string, idx: number) => (
-                  <View key={idx} className="bg-surface dark:bg-surface px-4 py-4 rounded-xl flex-row items-center shadow-sm border border-border dark:border-border mb-2">
-                    <View style={{ marginRight: 12 }}>
-                      <Phone size={14} color="#0066CC" />
+              {f.price24Hours ? (
+                <PriceBox title="24 hours" sub="Full day + night" weekday={f.price24Hours} weekend={f.weekendPrice24Hours} />
+              ) : null}
+            </View>
+
+            {reels.length > 0 && (
+              <View className="mt-7">
+                <View className="flex-row items-center mb-3">
+                  <Film size={18} color={colors.accentRose} />
+                  <Text className="ml-2 text-lg font-[Inter_800ExtraBold] text-text-primary">Video tour</Text>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-5" contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+                  {reels.map((g, i) => (
+                    <TouchableOpacity key={g.media.id || i} activeOpacity={0.9} onPress={() => setViewerIndex(photoCount + i)}>
+                      <MediaCover media={g.media} style={{ width: 128, height: 210, borderRadius: 20 }} />
+                      {g.media.caption ? (
+                        <View className="absolute bottom-0 left-0 right-0 p-2.5 rounded-b-[20px] overflow-hidden">
+                          <GradientScrim from="bottom" strength={0.85} />
+                          <Text className="text-white text-[11px] font-[Inter_700Bold]" numberOfLines={2}>{g.media.caption}</Text>
+                        </View>
+                      ) : null}
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
+            <View className="mt-7">
+              <DayTimeline farmhouse={f} />
+            </View>
+          </View>
+
+          {/* AMENITIES */}
+          <View onLayout={mark("Amenities")} className="px-5 mt-8">
+            <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary mb-4">What's waiting for you</Text>
+            {amenities.length === 0 ? (
+              <Text className="text-sm text-text-muted font-[Inter_500Medium] mb-3">The host hasn't listed amenities yet.</Text>
+            ) : (
+              <View className="flex-row flex-wrap -mx-1.5">
+                {amenities.slice(0, AMENITY_PREVIEW).map((a) => (
+                  <View key={a.key} className="w-1/4 px-1.5 mb-3 items-center">
+                    <View style={{ backgroundColor: a.color + "1F" }} className="w-14 h-14 rounded-2xl items-center justify-center mb-1.5">
+                      <a.Icon size={24} color={a.color} />
                     </View>
-                    <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface">{num}</Text>
+                    <Text className="text-[11px] font-[Inter_600SemiBold] text-text-primary text-center" numberOfLines={2}>{a.label}</Text>
                   </View>
                 ))}
-                {(!farmhouse.contactNumbers || farmhouse.contactNumbers.length === 0) && (
-                  <Text className="text-text-muted font-[Inter_400Regular] italic">No public phone numbers provided</Text>
-                )}
               </View>
-            </View>
+            )}
+            <TouchableOpacity
+              onPress={() => setAmenitiesOpen(true)}
+              className="mt-1 py-3.5 rounded-2xl border border-border bg-card flex-row items-center justify-center"
+            >
+              <Text className="text-sm font-[Inter_700Bold] text-text-primary mr-1">
+                {amenities.length > AMENITY_PREVIEW ? `Show all ${amenities.length} amenities` : "Rooms, beds & details"}
+              </Text>
+              <ChevronRight size={16} color={colors.textMuted} />
+            </TouchableOpacity>
           </View>
 
-          {/* Location Map */}
-          <View className="mt-2 mb-10">
-            <View className="flex-row justify-between items-end mb-4">
-              <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">Location Map</Text>
-              <TouchableOpacity onPress={openNativeMaps} className="flex-row items-center bg-surface dark:bg-surface px-4 py-2 rounded-full border border-border dark:border-border">
-                <ExternalLink size={14} color="#0066CC" />
-                <Text className="text-accent-primary dark:text-text-muted font-[Inter_600SemiBold] text-xs ml-1.5">Open Maps</Text>
+          {/* REVIEWS */}
+          <View onLayout={mark("Reviews")} className="mt-9">
+            <View className="px-5 flex-row justify-between items-center mb-4">
+              <View className="flex-row items-center">
+                {reviewCount > 0 && <Star size={20} color="#F59E0B" fill="#F59E0B" />}
+                <Text className="ml-1.5 text-xl font-[Inter_800ExtraBold] text-text-primary">
+                  {reviewCount > 0 ? `${Number(f.avgRating).toFixed(1)} · ${reviewCount} review${reviewCount > 1 ? "s" : ""}` : "Reviews"}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => router.push({ pathname: "/reviews/new", params: { farmhouseId: id } })}>
+                <Text className="text-sm font-[Inter_700Bold] text-accent-blue">Write one</Text>
               </TouchableOpacity>
             </View>
-            <View className="h-64 rounded-[2rem] overflow-hidden border border-border dark:border-border shadow-sm relative">
-              {Number.isFinite(Number(farmhouse.latitude)) && farmhouse.latitude != null &&
-               Number.isFinite(Number(farmhouse.longitude)) && farmhouse.longitude != null ? (
-                process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ? (
-                  <MapView
-                    provider={PROVIDER_GOOGLE}
-                    style={{ flex: 1 }}
-                    initialRegion={{ latitude: Number(farmhouse.latitude), longitude: Number(farmhouse.longitude), latitudeDelta: 0.035, longitudeDelta: 0.035 }}
-                    accessibilityLabel="Farmhouse location map"
-                  >
-                    <Marker
-                      coordinate={{ latitude: Number(farmhouse.latitude), longitude: Number(farmhouse.longitude) }}
-                      title={farmhouse.title || 'Farmhouse'}
-                      description={farmhouse.streetAddress || farmhouse.city || undefined}
-                    />
-                  </MapView>
-                ) : (
-                  <View className="flex-1 items-center justify-center bg-surface px-6">
-                    <Text className="text-center text-sm text-text-muted">The Google Maps key is not configured for this app build.</Text>
+            {reviews.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+                {reviews.slice(0, REVIEW_PREVIEW).map((r: any, i: number) => (
+                  <View key={r.id || i} style={{ width: W * 0.74 }} className="bg-card border border-border rounded-3xl p-4">
+                    <View className="flex-row mb-2">
+                      {Array.from({ length: 5 }, (_, s) => (
+                        <Star key={s} size={13} color="#F59E0B" fill={s < Math.round(r.rating || 0) ? "#F59E0B" : "transparent"} />
+                      ))}
+                    </View>
+                    {r.comment ? (
+                      <Text className="text-sm text-text-primary font-[Inter_500Medium] leading-5" numberOfLines={4}>{r.comment}</Text>
+                    ) : null}
+                    <View className="flex-row items-center mt-3">
+                      <View className="w-8 h-8 rounded-full bg-accent-blue/15 items-center justify-center mr-2">
+                        <Text className="text-accent-blue font-[Inter_800ExtraBold] text-xs">{(r.user?.name || "G").charAt(0).toUpperCase()}</Text>
+                      </View>
+                      <View>
+                        <Text className="text-xs font-[Inter_700Bold] text-text-primary">{r.user?.name || "Guest"}</Text>
+                        <Text className="text-[10px] text-text-muted">
+                          {r.createdAt ? new Date(r.createdAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : ""}
+                        </Text>
+                      </View>
+                    </View>
                   </View>
-                )
+                ))}
+              </ScrollView>
+            ) : (
+              <View className="mx-5 bg-accent-sunset/10 rounded-3xl p-5">
+                <Text className="text-base font-[Inter_800ExtraBold] text-text-primary">New on StayGrid ✨</Text>
+                <Text className="text-xs font-[Inter_500Medium] text-text-muted mt-1">Be among the first guests — and the first to review it.</Text>
+              </View>
+            )}
+            {reviewCount > REVIEW_PREVIEW && (
+              <TouchableOpacity onPress={() => router.push(`/reviews/${id}`)} className="mx-5 mt-3 py-3.5 rounded-2xl border border-border items-center">
+                <Text className="text-sm font-[Inter_700Bold] text-text-primary">Read all {reviewCount} reviews</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* LOCATION + GOOD TO KNOW */}
+          <View onLayout={mark("Location")} className="px-5 mt-9">
+            <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary mb-1">Where you'll be</Text>
+            <Text className="text-xs font-[Inter_500Medium] text-text-muted mb-3">
+              {[f.streetAddress, f.city, f.state, f.postalCode].filter(Boolean).join(", ") || place}
+            </Text>
+            <View className="h-52 rounded-3xl overflow-hidden border border-border">
+              {hasCoords && process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ? (
+                <MapView
+                  provider={PROVIDER_GOOGLE}
+                  style={{ flex: 1 }}
+                  scrollEnabled={false}
+                  initialRegion={{ latitude: Number(f.latitude), longitude: Number(f.longitude), latitudeDelta: 0.035, longitudeDelta: 0.035 }}
+                  accessibilityLabel="Farmhouse location map"
+                >
+                  <Marker coordinate={{ latitude: Number(f.latitude), longitude: Number(f.longitude) }} title={f.title} />
+                </MapView>
               ) : (
-                <View className="flex-1 items-center justify-center bg-surface px-6">
-                  <Text className="text-center text-sm text-text-muted">This property has no saved map location yet.</Text>
+                <View className="flex-1 items-center justify-center bg-card px-6">
+                  <MapPin size={22} color={colors.textMuted} />
+                  <Text className="text-center text-xs text-text-muted mt-2">
+                    {hasCoords ? "Map preview isn't available in this build." : "The host hasn't pinned the exact location yet."}
+                  </Text>
                 </View>
               )}
             </View>
+            {hasCoords && (
+              <TouchableOpacity
+                onPress={() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${f.latitude},${f.longitude}`)}
+                className="mt-3 py-3.5 rounded-2xl bg-card border border-border flex-row items-center justify-center"
+              >
+                <Navigation size={15} color={colors.accentBlue} />
+                <Text className="ml-2 text-sm font-[Inter_700Bold] text-accent-blue">Get directions</Text>
+              </TouchableOpacity>
+            )}
+
+            <View className="mt-6 bg-card border border-border rounded-3xl px-4 py-2">
+              <InfoRow icon={<Wallet size={17} color={colors.accentPrimary} />} title={`Lock your date with ₹${formatINR(lockAmount)}`} sub="Balance is paid later, as per the booking terms" />
+              <InfoRow icon={<ShieldCheck size={17} color={colors.accentBlue} />} title="Secure online payment" sub="Booking confirmed as soon as the token is paid" />
+              {f.hostName ? <InfoRow icon={<BadgeCheck size={17} color={colors.accentPremium} />} title={`Hosted by ${f.hostName}`} /> : null}
+              {(f.contactNumbers || []).filter(Boolean).map((num: string) => (
+                <TouchableOpacity key={num} onPress={() => Linking.openURL(`tel:${num.replace(/\s/g, "")}`)}>
+                  <InfoRow icon={<Phone size={17} color={colors.accentBlue} />} title={num} sub="Tap to call" />
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
 
-          {/* More Stays Nearby / Best Farmhouses (Square Cards Carousel) */}
-          {nearbyFarmhouses.length > 0 && (
-            <View className="mt-6 mb-24">
-              <View className="flex-row justify-between items-center mb-3">
-                <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
-                  More Stays Nearby
-                </Text>
-                <TouchableOpacity onPress={() => router.push("/farmhouse/all")}>
-                  <Text className="text-[#0066CC] font-[Inter_700Bold] text-xs">See All</Text>
+          {/* NEARBY */}
+          {nearby.length > 0 && (
+            <View className="mt-9">
+              <View className="px-5 flex-row justify-between items-center mb-3">
+                <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary">{f.city ? `More in ${f.city}` : "You might also love"}</Text>
+                <TouchableOpacity onPress={() => router.push(f.city ? `/farmhouse/all?city=${encodeURIComponent(f.city)}` : "/farmhouse/all")}>
+                  <Text className="text-sm font-[Inter_700Bold] text-accent-blue">See all</Text>
                 </TouchableOpacity>
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-4 px-4" contentContainerStyle={{ paddingRight: 32 }}>
-                {nearbyFarmhouses.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    onPress={() => router.push(`/farmhouse/${item.id}`)}
-                    className="mr-4 bg-surface dark:bg-border/40 rounded-3xl overflow-hidden border border-border shadow-sm w-48"
-                  >
-                    <View className="w-48 h-48 relative">
-                      <Image
-                        source={{ uri: getFullImageUrl(item.photos?.[0] || item.images?.[0]) }}
-                        className="w-full h-full"
-                        resizeMode="cover"
-                      />
-                      <View className="absolute top-2.5 right-2.5 bg-black/60 backdrop-blur-md px-2 py-0.5 rounded-full flex-row items-center">
-                        <Star size={10} color="#F59E0B" fill="#F59E0B" style={{ marginRight: 3 }} />
-                        <Text className="text-white font-[Inter_700Bold] text-[10px]">{item.avgRating || "5.0"}</Text>
-                      </View>
-                    </View>
-                    <View className="p-3">
-                      <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-0.5" numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      <Text className="text-[11px] font-[Inter_500Medium] text-text-muted mb-2" numberOfLines={1}>
-                        {item.city || "Bhiwandi"}
-                      </Text>
-                      <Text className="text-xs font-[Inter_800ExtraBold] text-[#0066CC]">
-                        ₹{item.price12Hours?.toLocaleString('en-IN') || 0} <Text className="text-[10px] font-[Inter_500Medium] text-text-muted">/ 12h</Text>
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingLeft: 20, paddingRight: 4 }}>
+                {nearby.map((item) => (
+                  <FarmhouseCard key={item.id} item={item} variant="compact" width={180} />
                 ))}
               </ScrollView>
             </View>
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
-      {/* Sticky Checkout Bar (100% Opaque Solid Surface) */}
-      <View
-        className="absolute bottom-0 w-full bg-surface dark:bg-surface border-t border-border dark:border-border px-6 pt-4 flex-row justify-between items-center shadow-lg"
-        style={{ paddingBottom: Math.max(insets.bottom + 10, 24) }}
-      >
-        <View>
-          <Text className="text-[10px] uppercase tracking-wider font-[Inter_700Bold] text-text-muted dark:text-text-muted mb-0.5">Starts From</Text>
-          <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">₹{formatPrice(farmhouse.price12Hours)}</Text>
+      {/* ---------- Floating buttons over the hero ---------- */}
+      <View className="absolute left-0 right-0 flex-row justify-between px-4" style={{ top: insets.top + 6 }}>
+        <RoundButton onPress={() => router.back()}><ChevronLeft size={22} color="#FFFFFF" /></RoundButton>
+        <View className="flex-row gap-2.5">
+          <RoundButton onPress={share}><Share2 size={18} color="#FFFFFF" /></RoundButton>
+          <RoundButton onPress={toggleFav}>
+            <Heart size={19} color={isFavorite ? "#F43F5E" : "#FFFFFF"} fill={isFavorite ? "#F43F5E" : "transparent"} />
+          </RoundButton>
         </View>
-        <TouchableOpacity
-          className="bg-[#10B981] px-9 h-14 rounded-2xl shadow-md justify-center items-center"
-          onPress={handleOpenModal}
-        >
-          <Text className="text-white font-[Inter_700Bold] text-base">Book Now</Text>
-        </TouchableOpacity>
       </View>
 
-      {/* Booking Calendar Modal Overlay (4-Step Guided Wizard) */}
-      <Modal
-        visible={showCalendar}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowCalendar(false)}
-        onDismiss={() => {
-          if (Platform.OS === 'ios' && pendingNavigation) {
-            const url = pendingNavigation;
-            setPendingNavigation(null);
-            router.push(url as any);
-          }
+      {/* ---------- Solid header + section tabs once the hero scrolls away ---------- */}
+      <Animated.View
+        pointerEvents={headerOn ? "auto" : "none"}
+        style={{
+          opacity: headerOpacity, position: "absolute", top: 0, left: 0, right: 0, paddingTop: insets.top,
+          backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border,
         }}
       >
-        <View className="flex-1 bg-black/65 justify-end">
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setShowCalendar(false)}
-          />
-          <View className="bg-surface dark:bg-surface rounded-t-[36px] p-6 shadow-2xl h-[90%] z-10 border-t border-white/10">
-            {/* Top Drag Bar Handle */}
-            <View className="w-12 h-1.5 bg-border dark:bg-border rounded-full mx-auto mb-4 opacity-80" />
-
-            {/* Simplified 1-Screen Booking Header */}
-            <View className="mb-4">
-              <View className="flex-row items-center justify-between mb-3">
-                <View>
-                  <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
-                    Select Stay & Date
-                  </Text>
-                  <Text className="text-xs text-text-muted mt-0.5">
-                    Pick your stay type, check-in date, and preferred time slot
-                  </Text>
-                </View>
-                <TouchableOpacity onPress={() => setShowCalendar(false)} className="p-2.5 bg-surface dark:bg-border rounded-full border border-border">
-                  <X size={20} color={colors.textMuted} />
-                </TouchableOpacity>
-              </View>
-
-              {/* Stay Type Pill Selector Header */}
-              <View className="flex-row bg-surface dark:bg-border/40 p-1.5 rounded-2xl border border-border">
-                <TouchableOpacity
-                  onPress={() => {
-                    setBookingType('12H');
-                    if (startDate) setEndDate(null);
-                  }}
-                  className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${bookingType === '12H' ? 'bg-[#0066CC]' : 'bg-transparent'}`}
-                >
-                  <Sun size={15} color={bookingType === '12H' ? 'white' : colors.textMuted} style={{ marginRight: 4 }} />
-                  <Text className={`font-[Inter_700Bold] text-xs ${bookingType === '12H' ? 'text-white' : 'text-text-muted'}`}>12H Day</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => {
-                    setBookingType('24H');
-                    if (startDate) setEndDate(addDaysToDateStr(startDate, 1));
-                  }}
-                  className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${bookingType === '24H' ? 'bg-[#0066CC]' : 'bg-transparent'}`}
-                >
-                  <Moon size={15} color={bookingType === '24H' ? 'white' : colors.textMuted} style={{ marginRight: 4 }} />
-                  <Text className={`font-[Inter_700Bold] text-xs ${bookingType === '24H' ? 'text-white' : 'text-text-muted'}`}>24H Full</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => {
-                    setBookingType('CUSTOM');
-                  }}
-                  className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${bookingType === 'CUSTOM' ? 'bg-[#0066CC]' : 'bg-transparent'}`}
-                >
-                  <Calendar size={15} color={bookingType === 'CUSTOM' ? 'white' : colors.textMuted} style={{ marginRight: 4 }} />
-                  <Text className={`font-[Inter_700Bold] text-xs ${bookingType === 'CUSTOM' ? 'text-white' : 'text-text-muted'}`}>Multi-Day</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-              {/* Interactive Calendar */}
-              <View className="mb-4">
-                <CustomCalendar
-                  startDate={startDate}
-                  endDate={endDate}
-                  onDayPress={(dayStr) => {
-                    handleDayPress({ dateString: dayStr } as any);
-                    if (!selectedSlot) setSelectedSlot('10:00 AM');
-                  }}
-                  minDate={minDate}
-                  colors={colors}
-                  bookedDates={bookedDates}
-                />
-              </View>
-
-              {/* Weekend Rate Banner Badge */}
-              {startDate && (() => {
-                const isWeekendDay = new Date(startDate).getDay() === 0 || new Date(startDate).getDay() === 6;
-                const effectivePrice = isWeekendDay 
-                  ? (bookingType === '12H' ? (farmhouse.weekendPrice12Hours || farmhouse.price12Hours) : (farmhouse.weekendPrice24Hours || farmhouse.price24Hours))
-                  : (bookingType === '12H' ? farmhouse.price12Hours : farmhouse.price24Hours);
-
-                if (!isWeekendDay) return null;
-                return (
-                  <View className="mb-4 p-3.5 bg-amber-500/15 border border-amber-500/30 rounded-2xl flex-row items-center">
-                    <Sparkles size={18} color="#F59E0B" style={{ marginRight: 8 }} />
-                    <View className="flex-1">
-                      <Text className="text-xs font-[Inter_800ExtraBold] text-[#F59E0B]">Weekend Special Rate Applied</Text>
-                      <Text className="text-xs font-[Inter_600SemiBold] text-text-primary dark:text-surface">
-                        Saturday/Sunday Rate: ₹{formatPrice(effectivePrice)}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })()}
-
-              {/* Grouped Available Time Slots Grid */}
-              {startDate && (
-                <View className="mt-2 mb-6">
-                  <Text className="text-xs font-[Inter_800ExtraBold] text-[#0066CC] uppercase tracking-wider mb-2">
-                    Available Check-in Time Slots
-                  </Text>
-                  
-                  {loadingSlots ? (
-                    <ActivityIndicator size="small" color="#0066CC" className="py-4" />
-                  ) : (
-                    <View className="space-y-4">
-                      {/* Day Slots Group */}
-                      <View>
-                        <Text className="text-xs font-[Inter_700Bold] text-text-muted mb-2 flex-row items-center">
-                          ☀️ Day Check-in Slots (Morning / Afternoon)
-                        </Text>
-                        <View className="flex-row flex-wrap gap-2">
-                          {['10:00 AM', '11:00 AM', '12:00 PM'].map((slot) => {
-                            const isSelected = selectedSlot === slot || (!selectedSlot && slot === '10:00 AM');
-                            return (
-                              <TouchableOpacity
-                                key={slot}
-                                onPress={() => setSelectedSlot(slot)}
-                                className={`px-4 py-3 rounded-2xl border-2 flex-row items-center gap-1.5 ${
-                                  isSelected 
-                                    ? 'bg-[#0066CC]/15 border-[#0066CC]' 
-                                    : 'bg-surface dark:bg-border/40 border-border'
-                                }`}
-                              >
-                                {isSelected && <Check size={14} color="#0066CC" />}
-                                <Text className={`text-xs font-[Inter_700Bold] ${isSelected ? 'text-[#0066CC]' : 'text-text-primary dark:text-surface'}`}>
-                                  {slot}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </View>
-                      </View>
-
-                      {/* Evening & Night Slots Group */}
-                      <View className="mt-3">
-                        <Text className="text-xs font-[Inter_700Bold] text-text-muted mb-2 flex-row items-center">
-                          🌙 Evening & Night Slots
-                        </Text>
-                        <View className="flex-row flex-wrap gap-2">
-                          {['04:00 PM', '06:00 PM', '10:00 PM'].map((slot) => {
-                            const isSelected = selectedSlot === slot;
-                            return (
-                              <TouchableOpacity
-                                key={slot}
-                                onPress={() => setSelectedSlot(slot)}
-                                className={`px-4 py-3 rounded-2xl border-2 flex-row items-center gap-1.5 ${
-                                  isSelected 
-                                    ? 'bg-[#0066CC]/15 border-[#0066CC]' 
-                                    : 'bg-surface dark:bg-border/40 border-border'
-                                }`}
-                              >
-                                {isSelected && <Check size={14} color="#0066CC" />}
-                                <Text className={`text-xs font-[Inter_700Bold] ${isSelected ? 'text-[#0066CC]' : 'text-text-primary dark:text-surface'}`}>
-                                  {slot}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </View>
-                      </View>
-                    </View>
-                  )}
-                </View>
-              )}
-
-              {/* Instant Sticky Checkout Bar */}
-              {startDate && (() => {
-                const numNights = (startDate && endDate && endDate > startDate)
-                  ? Math.max(1, Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / (1000 * 60 * 60 * 24)))
-                  : 1;
-
-                const isWeekendDay = new Date(startDate).getDay() === 0 || new Date(startDate).getDay() === 6;
-                const basePrice = bookingType === '12H'
-                  ? (isWeekendDay ? (farmhouse.weekendPrice12Hours || farmhouse.price12Hours) : farmhouse.price12Hours)
-                  : (isWeekendDay ? (farmhouse.weekendPrice24Hours || farmhouse.price24Hours) : farmhouse.price24Hours);
-
-                const totalCalc = bookingType === 'CUSTOM' ? (farmhouse.price24Hours || farmhouse.price12Hours || 0) * numNights : (basePrice || 0);
-                const tokenCalc = bookingType === 'CUSTOM' ? totalCalc : Math.round(totalCalc * 0.5);
-
-                return (
-                  <View className="mt-2 p-5 bg-surface dark:bg-border/60 rounded-3xl border border-border shadow-md space-y-4">
-                    <View className="flex-row justify-between items-center pb-3 border-b border-border">
-                      <View>
-                        <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase">Selected Details</Text>
-                        <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-surface mt-0.5">
-                          {formatDisplayDate(startDate)} • {selectedSlot || '10:00 AM'}
-                        </Text>
-                      </View>
-                      <View className="items-end">
-                        <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase">Total Amount</Text>
-                        <Text className="text-lg font-[Inter_800ExtraBold] text-[#10B981]">₹{formatPrice(totalCalc)}</Text>
-                      </View>
-                    </View>
-
-                    <TouchableOpacity
-                      className="py-4 bg-[#10B981] rounded-2xl items-center shadow-lg flex-row justify-center"
-                      onPress={() => {
-                        const defaultCapacity = farmhouse?.includedGuests || farmhouse?.maxIncludedGuests || farmhouse?.capacity || 20;
-                        setPendingNavigation(`/checkout/${id}?start=${startDate}&end=${endDate || startDate}&type=${bookingType}&time=${selectedSlot || '10:00 AM'}&adults=${defaultCapacity}&children=0`);
-                        setShowCalendar(false);
-                      }}
-                    >
-                      <Text className="text-white font-[Inter_800ExtraBold] text-base mr-1">
-                        Confirm & Pay Token (₹{formatPrice(tokenCalc)}) →
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                );
-              })()}
-            </ScrollView>
-          </View>
+        <View className="h-[52px] flex-row items-center px-4">
+          <TouchableOpacity onPress={() => router.back()} hitSlop={10} className="w-9 h-9 items-center justify-center">
+            <ChevronLeft size={24} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Text className="flex-1 mx-2 text-base font-[Inter_800ExtraBold] text-text-primary" numberOfLines={1}>{f.title}</Text>
+          <TouchableOpacity onPress={share} hitSlop={10} className="w-9 h-9 items-center justify-center">
+            <Share2 size={18} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={toggleFav} hitSlop={10} className="w-9 h-9 items-center justify-center">
+            <Heart size={19} color={isFavorite ? "#F43F5E" : colors.textPrimary} fill={isFavorite ? "#F43F5E" : "transparent"} />
+          </TouchableOpacity>
         </View>
-      </Modal>
+        <View className="h-11 flex-row px-3">
+          {TABS.map((t) => {
+            const on = activeTab === t;
+            return (
+              <TouchableOpacity key={t} onPress={() => jumpTo(t)} className="mr-1 px-2.5 justify-center">
+                <Text className={`text-sm font-[Inter_700Bold] ${on ? "text-text-primary" : "text-text-muted"}`}>{t}</Text>
+                <View className={`absolute bottom-0 left-2.5 right-2.5 h-[3px] rounded-full ${on ? "bg-accent-blue" : "bg-transparent"}`} />
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </Animated.View>
+
+      <StickyCTA
+        label="Reserve"
+        onPress={() => openBooking()}
+        left={
+          <>
+            <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary">
+              ₹{formatINR(fromPrice)}
+              <Text className="text-xs font-[Inter_500Medium] text-text-muted"> / {fromUnit}</Text>
+            </Text>
+            <Text className="text-[11px] font-[Inter_600SemiBold] text-accent-primary">Lock it for ₹{formatINR(lockAmount)}</Text>
+          </>
+        }
+      />
+
+      <PhotoViewer visible={viewerIndex !== null} items={gallery} initialIndex={viewerIndex ?? 0} onClose={() => setViewerIndex(null)} />
+      <AmenitiesSheet visible={amenitiesOpen} onClose={() => setAmenitiesOpen(false)} amenities={amenities} farmhouse={f} />
     </View>
   );
 }
 
-// Helper Components
-function BentoBadge({ text, bg, textClass, icon }: { text: string, bg: string, textClass: string, icon: React.ReactNode }) {
+function RoundButton({ onPress, children }: { onPress: () => void; children: React.ReactNode }) {
   return (
-    <View className={`px-4 py-4 rounded-2xl flex-row items-center ${bg}`}>
-      <View className="mr-2">{icon}</View>
-      <Text className={`font-[Inter_700Bold] text-sm ${textClass}`}>{text}</Text>
+    <TouchableOpacity onPress={onPress} activeOpacity={0.8} className="w-10 h-10 rounded-full bg-black/40 border border-white/25 items-center justify-center">
+      {children}
+    </TouchableOpacity>
+  );
+}
+
+function PriceBox({ title, sub, weekday, weekend }: { title: string; sub: string; weekday: number; weekend?: number | null }) {
+  return (
+    <View className="flex-1 bg-card border border-border rounded-3xl p-4">
+      <Text className="text-xs font-[Inter_700Bold] text-text-muted uppercase tracking-wider">{title}</Text>
+      <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary mt-1">₹{formatINR(weekday)}</Text>
+      {weekend && Number(weekend) !== Number(weekday) ? (
+        <Text className="text-[11px] font-[Inter_600SemiBold] text-accent-sunset">₹{formatINR(weekend)} Sat–Sun</Text>
+      ) : null}
+      <Text className="text-[10px] font-[Inter_500Medium] text-text-muted mt-1">{sub}</Text>
     </View>
   );
 }
 
-function PillBadge({ text, icon }: { text: string, icon: React.ReactNode }) {
+function InfoRow({ icon, title, sub }: { icon: React.ReactNode; title: string; sub?: string }) {
   return (
-    <View className="px-3.5 py-2 rounded-full border border-border dark:border-border bg-surface dark:bg-border flex-row items-center mr-2 mb-2">
-      <View style={{ marginRight: 6 }}>{icon}</View>
-      <Text className="font-[Inter_600SemiBold] text-xs text-text-primary dark:text-surface">{text}</Text>
-    </View>
-  );
-}
-
-function CustomCalendar({
-  startDate,
-  endDate,
-  onDayPress,
-  minDate,
-  colors,
-  bookedDates = [],
-}: {
-  startDate: string | null;
-  endDate: string | null;
-  onDayPress: (dateStr: string) => void;
-  minDate: string;
-  colors: any;
-  bookedDates?: string[];
-}) {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-
-  const year = currentMonth.getFullYear();
-  const month = currentMonth.getMonth(); // 0-indexed
-
-  const monthName = currentMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-
-  const firstDayOfWeek = new Date(year, month, 1).getDay(); // 0 = Sun
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const daysArray: (string | null)[] = [];
-  for (let i = 0; i < firstDayOfWeek; i++) {
-    daysArray.push(null);
-  }
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dayStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    daysArray.push(dayStr);
-  }
-
-  const prevMonth = () => setCurrentMonth(new Date(year, month - 1, 1));
-  const nextMonth = () => setCurrentMonth(new Date(year, month + 1, 1));
-
-  return (
-    <View className="w-full my-2">
-      {/* Month Header & Controls */}
-      <View className="flex-row justify-between items-center mb-4 px-2">
-        <TouchableOpacity onPress={prevMonth} className="p-2 bg-surface dark:bg-border rounded-full border border-border dark:border-border">
-          <ChevronLeft size={18} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface">{monthName}</Text>
-        <TouchableOpacity onPress={nextMonth} className="p-2 bg-surface dark:bg-border rounded-full border border-border dark:border-border">
-          <ChevronRight size={18} color={colors.textPrimary} />
-        </TouchableOpacity>
+    <View className="flex-row items-center py-2.5">
+      <View className="w-9 h-9 rounded-xl bg-surface items-center justify-center mr-3">{icon}</View>
+      <View className="flex-1">
+        <Text className="text-sm font-[Inter_700Bold] text-text-primary">{title}</Text>
+        {sub ? <Text className="text-[11px] font-[Inter_500Medium] text-text-muted">{sub}</Text> : null}
       </View>
-
-      {/* Weekday Titles */}
-      <View className="flex-row mb-2">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-          <View key={day} className="flex-1 items-center">
-            <Text className="text-xs font-[Inter_600SemiBold] text-text-muted">{day}</Text>
-          </View>
-        ))}
-      </View>
-
-      {/* Grid of Days */}
-      <View className="flex-row flex-wrap">
-        {daysArray.map((dayStr, idx) => {
-          if (!dayStr) {
-            return <View key={`empty-${idx}`} className="w-[14.28%] h-11" />;
-          }
-
-          const isPast = dayStr < minDate;
-          const isBooked = bookedDates.includes(dayStr);
-          const isDisabled = isPast || isBooked;
-
-          const isStart = dayStr === startDate;
-          const isEnd = dayStr === endDate;
-          const isBetween = startDate && endDate && dayStr > startDate && dayStr < endDate;
-
-          let bgStyle = "";
-          let textStyle = "text-text-primary dark:text-surface font-[Inter_500Medium]";
-
-          if (isBooked) {
-            bgStyle = "bg-danger/10 rounded-full border border-danger/30";
-            textStyle = "text-danger font-[Inter_700Bold] line-through";
-          } else if (isStart && isEnd) {
-            bgStyle = "bg-[#0066CC] rounded-full";
-            textStyle = "text-white font-[Inter_700Bold]";
-          } else if (isStart) {
-            bgStyle = "bg-[#0066CC] rounded-l-full";
-            textStyle = "text-white font-[Inter_700Bold]";
-          } else if (isEnd) {
-            bgStyle = "bg-[#0066CC] rounded-r-full";
-            textStyle = "text-white font-[Inter_700Bold]";
-          } else if (isBetween) {
-            bgStyle = "bg-[#0066CC]/20";
-            textStyle = "text-[#0066CC] font-[Inter_700Bold]";
-          }
-
-          return (
-            <TouchableOpacity
-              key={dayStr}
-              disabled={isDisabled}
-              onPress={() => onDayPress(dayStr)}
-              className="w-[14.28%] h-11 items-center justify-center p-0.5"
-            >
-              <View className={`w-full h-full items-center justify-center ${bgStyle} ${isPast ? "opacity-30" : ""}`}>
-                <Text className={`text-xs ${textStyle}`}>
-                  {parseInt(dayStr.split("-")[2], 10)}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Calendar Legend */}
-      <View className="flex-row justify-center items-center gap-4 mt-4 pt-3 border-t border-border/60">
-        <View className="flex-row items-center">
-          <View className="w-3 h-3 rounded-full bg-[#0066CC] mr-1.5" />
-          <Text className="text-[11px] font-[Inter_600SemiBold] text-text-muted">Selected</Text>
-        </View>
-        <View className="flex-row items-center">
-          <View className="w-3 h-3 rounded-full bg-danger/20 border border-danger/40 mr-1.5" />
-          <Text className="text-[11px] font-[Inter_600SemiBold] text-danger">Booked</Text>
-        </View>
-        <View className="flex-row items-center">
-          <View className="w-3 h-3 rounded-full bg-surface border border-border mr-1.5" />
-          <Text className="text-[11px] font-[Inter_600SemiBold] text-text-muted">Available</Text>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function StatBoxMini({ label, value }: { label: string, value: string | number }) {
-  return (
-    <View className="w-[22%] items-center mb-2">
-      <Text className="font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-lg mb-0.5">{value}</Text>
-      <Text className="text-[10px] font-[Inter_600SemiBold] text-text-muted dark:text-text-muted text-center leading-tight">{label}</Text>
     </View>
   );
 }

@@ -44,9 +44,9 @@ export default function AllReviewsScreen() {
  <SafeAreaView className="flex-1 bg-surface dark:bg-surface">
  <View className="px-6 py-4 flex-row items-center border-b border-border dark:border-border">
  <TouchableOpacity onPress={() => router.back()} className="mr-4 p-2 -ml-2 rounded-full bg-surface dark:bg-surface">
- <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold]">←</Text>
+ <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold]">←</Text>
  </TouchableOpacity>
- <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface">All Reviews</Text>
+ <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">All Reviews</Text>
  </View>
 
  {reviews.length === 0 ? (
@@ -65,7 +65,7 @@ export default function AllReviewsScreen() {
  </Text>
  </View>
  <View>
- <Text className="font-[Inter_700Bold] text-text-primary dark:text-surface">
+ <Text className="font-[Inter_700Bold] text-text-primary dark:text-text-primary">
  {review.user?.name || 'Guest User'}
  </Text>
  <Text className="text-xs text-text-muted">

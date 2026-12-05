@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSite } from "@/lib/site";
 import { address, contact, img, mapsUrl, rupees } from "@/lib/format";
-import { BookForm } from "./book-form";
+import { BookOptions } from "./book-options";
+
+// Store links for the "Get the app" option. Android defaults to the Play listing of
+// com.staygrid.app; iOS appears only once APP_IOS_URL is set (needs the App Store id).
+const ANDROID_URL = process.env.APP_ANDROID_URL || "https://play.google.com/store/apps/details?id=com.staygrid.app";
+const IOS_URL = process.env.APP_IOS_URL || null;
 
 export const metadata: Metadata = { title: "Book now" };
 
@@ -14,16 +19,29 @@ export default async function Book({ params }: { params: Promise<{ host: string 
   const map = mapsUrl(f);
 
   return (
-    <section className="max-w-5xl mx-auto px-4 py-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+    <section className="max-w-6xl mx-auto px-4 py-8 grid gap-8 lg:grid-cols-[1fr_360px] items-start">
       <div className="space-y-5">
         <div>
           <h1 className="text-3xl font-bold">Book {f.title}</h1>
-          <p className="text-ink-muted mt-1">Send your dates — the owner calls you back to confirm.</p>
+          <p className="text-ink-muted mt-1">Pick your date and lock it instantly, send a request, or use the StayGrid app.</p>
         </div>
-        <BookForm subdomain={site.subdomain} maxGuests={f.maxIncludedGuests || f.capacity} />
+        <BookOptions
+          subdomain={site.subdomain}
+          appUrl={ANDROID_URL}
+          iosUrl={IOS_URL}
+          farmhouse={{
+            title: f.title,
+            price12Hours: f.price12Hours,
+            price24Hours: f.price24Hours,
+            capacity: f.capacity,
+            maxGuests: f.maxIncludedGuests || f.capacity,
+            extraGuestFee: f.extraGuestFee,
+            hasPool: f.hasPool,
+          }}
+        />
       </div>
 
-      <aside className="space-y-4">
+      <aside className="space-y-4 lg:sticky lg:top-24">
         <div className="rounded-2xl border border-line overflow-hidden">
           {f.photos[0] && (
             // eslint-disable-next-line @next/next/no-img-element

@@ -62,7 +62,7 @@ export function GuestCountModal({
             style={[styles.glassPanel, { backgroundColor: colors.glassBg, borderColor: colors.glassBorder }]}
           >
             <View className="flex-row justify-between items-center mb-4">
-              <Text className="text-lg font-[Inter_700Bold] text-text-primary dark:text-surface">{title}</Text>
+              <Text className="text-lg font-[Inter_700Bold] text-text-primary dark:text-text-primary">{title}</Text>
               <TouchableOpacity onPress={onClose} className="p-1" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <X size={18} color={colors.textMuted} />
               </TouchableOpacity>
@@ -74,7 +74,7 @@ export function GuestCountModal({
 
             <View className="w-full h-14 bg-surface dark:bg-border border border-border dark:border-border rounded-xl px-4 justify-center items-center mb-6">
               <TextInput
-                className="w-full text-center text-2xl font-[Inter_700Bold] text-text-primary dark:text-surface"
+                className="w-full text-center text-2xl font-[Inter_700Bold] text-text-primary dark:text-text-primary"
                 style={[inputStyles.numberModal, { color: colors.textPrimary }]}
                 keyboardType="number-pad"
                 value={val}
@@ -99,7 +99,7 @@ export function GuestCountModal({
 
             <View className="flex-row gap-3">
               <TouchableOpacity onPress={onClose} className="flex-1 py-3.5 rounded-2xl border border-border dark:border-border items-center">
-                <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold] text-sm">Cancel</Text>
+                <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold] text-sm">Cancel</Text>
               </TouchableOpacity>
 
               <ClayButton label="Save" onPress={handleSave} />

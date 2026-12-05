@@ -110,9 +110,9 @@ export default function SignupScreen() {
               onPress={() => step === 2 ? setStep(1) : router.back()} 
               className="mr-4 p-2 -ml-2 rounded-full bg-surface dark:bg-surface"
             >
-              <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold]">←</Text>
+              <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold]">←</Text>
             </TouchableOpacity>
-            <Text className="text-2xl font-[Inter_700Bold] text-text-primary dark:text-surface">
+            <Text className="text-2xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">
               {step === 1 ? "Create Account" : "Verify Email"}
             </Text>
           </View>
@@ -152,7 +152,7 @@ export default function SignupScreen() {
                 keyboardType="phone-pad"
                 maxLength={10}
                 prefix={
-                  <Text className="text-base text-text-primary dark:text-surface font-[Inter_500Medium]">
+                  <Text className="text-base text-text-primary dark:text-text-primary font-[Inter_500Medium]">
                     +91
                   </Text>
                 }

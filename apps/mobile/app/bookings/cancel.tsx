@@ -100,14 +100,14 @@ export default function CancelBookingScreen() {
         <TouchableOpacity onPress={() => router.back()} className="mr-4 p-2 -ml-2 rounded-full">
           <ArrowLeft size={20} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface">Cancel Booking</Text>
+        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">Cancel Booking</Text>
       </View>
 
       <ScrollView className="flex-1 px-6 pt-6" showsVerticalScrollIndicator={false}>
         {/* Farmhouse summary */}
         <View className="bg-surface dark:bg-surface p-5 rounded-3xl border border-border dark:border-border mb-6">
           <Text className="text-xs font-[Inter_700Bold] text-text-muted uppercase tracking-wider mb-1">Target Booking</Text>
-          <Text className="text-lg font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-2">{booking.farmhouse?.title}</Text>
+          <Text className="text-lg font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-2">{booking.farmhouse?.title}</Text>
           <Text className="text-xs text-text-muted">Check-in: {new Date(booking.checkIn).toLocaleDateString()} • Token Paid: ₹{booking.tokenPaid?.toLocaleString('en-IN')}</Text>
         </View>
 
@@ -125,7 +125,7 @@ export default function CancelBookingScreen() {
           </View>
 
           <View className="flex-row justify-between items-center mt-3 pt-3 border-t border-border/30">
-            <Text className="text-sm font-[Inter_600SemiBold] text-text-primary dark:text-surface">Refundable Amount</Text>
+            <Text className="text-sm font-[Inter_600SemiBold] text-text-primary dark:text-text-primary">Refundable Amount</Text>
             <Text className={`text-2xl font-[Inter_800ExtraBold] ${refundPercent > 0 ? 'text-[#10B981]' : 'text-[#EF4444]'}`}>
               ₹{refundAmount.toLocaleString('en-IN')}
             </Text>

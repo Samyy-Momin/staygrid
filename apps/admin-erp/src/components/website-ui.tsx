@@ -7,7 +7,12 @@ export const SITES_ROOT = process.env.NEXT_PUBLIC_SITES_ROOT_DOMAIN || "staygrid
 export type DueState = "UNPAID" | "OVERDUE" | "DUE_SOON" | "PAID";
 export type WebsiteStatus = "DRAFT" | "ACTIVE" | "SUSPENDED";
 
+// Local dev: the sites app runs on :3002 and the backend maps <sub>.localhost to that website.
+const SITES_DEV_URL = process.env.NEXT_PUBLIC_SITES_DEV_URL || "http://{sub}.localhost:3002";
+const IS_DEV = process.env.NODE_ENV === "development";
+
 export function siteUrl(site: { subdomain: string; customDomain?: string | null }) {
+  if (IS_DEV) return SITES_DEV_URL.replace("{sub}", site.subdomain);
   return site.customDomain ? `https://${site.customDomain}` : `https://${site.subdomain}.${SITES_ROOT}`;
 }
 

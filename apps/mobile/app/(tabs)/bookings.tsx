@@ -150,7 +150,7 @@ export default function BookingsScreen() {
           </View>
 
           {/* Property Title */}
-          <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface leading-tight mb-4 tracking-tight" numberOfLines={1}>
+          <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary leading-tight mb-4 tracking-tight" numberOfLines={1}>
             {item.farmhouse?.title || "StayGrid Farmhouse"}
           </Text>
 
@@ -160,7 +160,7 @@ export default function BookingsScreen() {
               <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase tracking-wider mb-1">
                 CHECK-IN
               </Text>
-              <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
+              <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">
                 {checkInDate}
               </Text>
             </View>
@@ -171,7 +171,7 @@ export default function BookingsScreen() {
               <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase tracking-wider mb-1">
                 CHECK-OUT
               </Text>
-              <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
+              <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">
                 {checkOutDate}
               </Text>
             </View>
@@ -182,7 +182,7 @@ export default function BookingsScreen() {
               <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase tracking-wider mb-1">
                 GUESTS
               </Text>
-              <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
+              <Text className="text-sm font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">
                 {totalGuests}
               </Text>
             </View>
@@ -203,7 +203,7 @@ export default function BookingsScreen() {
               <Text className="text-[10px] font-[Inter_700Bold] text-text-muted uppercase tracking-wider mb-0.5">
                 TOKEN PAID
               </Text>
-              <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
+              <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">
                 ₹{tokenPaid.toLocaleString('en-IN')}
               </Text>
             </View>
@@ -236,7 +236,7 @@ export default function BookingsScreen() {
       {/* Top Header with Title and Action Icons */}
       <View className="px-6 pt-4 pb-2 flex-row justify-between items-center">
         <View>
-          <Text className="text-3xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">
+          <Text className="text-3xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">
             My Bookings
           </Text>
           <Text className="text-xs text-text-muted font-[Inter_500Medium]">
@@ -300,7 +300,7 @@ export default function BookingsScreen() {
                 <View className="w-20 h-20 bg-surface dark:bg-border rounded-full items-center justify-center mb-5 border border-border dark:border-border">
                   <Bookmark size={36} color="#0066CC" />
                 </View>
-                <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-2 text-center">
+                <Text className="text-2xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-2 text-center">
                   Login Required
                 </Text>
                 <Text className="text-text-muted font-[Inter_500Medium] text-center px-4 mb-6 text-sm">
@@ -318,7 +318,7 @@ export default function BookingsScreen() {
                 <View className="w-24 h-24 bg-surface dark:bg-border rounded-full items-center justify-center mb-6 border border-border dark:border-border">
                   <Calendar size={40} color="#9B9B9B" />
                 </View>
-                <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface mb-2">
+                <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary mb-2">
                   No Upcoming Stays
                 </Text>
                 <Text className="text-text-muted font-[Inter_400Regular] text-center px-8 mb-6">
@@ -351,7 +351,7 @@ export default function BookingsScreen() {
                 <ArrowLeft size={20} color={colors.textPrimary} />
               </TouchableOpacity>
               <History size={22} color="#0066CC" style={{ marginRight: 6 }} />
-              <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">Booking History</Text>
+              <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">Booking History</Text>
             </View>
             <TouchableOpacity 
               onPress={() => setShowHistoryModal(false)} 
@@ -390,7 +390,7 @@ export default function BookingsScreen() {
                 <ArrowLeft size={20} color={colors.textPrimary} />
               </TouchableOpacity>
               <Bookmark size={22} color="#0066CC" style={{ marginRight: 6 }} />
-              <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">Saved Draft Bookings</Text>
+              <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">Saved Draft Bookings</Text>
             </View>
             <TouchableOpacity 
               onPress={() => setShowSavedModal(false)} 
@@ -413,7 +413,7 @@ export default function BookingsScreen() {
                     resizeMode="cover" 
                   />
                   <View className="flex-1">
-                    <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-surface">{item.farmhouse?.title}</Text>
+                    <Text className="text-base font-[Inter_700Bold] text-text-primary dark:text-text-primary">{item.farmhouse?.title}</Text>
                     <Text className="text-xs text-text-muted">{formatDateStr(item.checkIn)} - {formatDateStr(item.checkOut)}</Text>
                     <Text className="text-sm font-[Inter_800ExtraBold] text-[#0066CC] mt-1">Token: ₹{item.tokenPaid || 2000}</Text>
                   </View>
@@ -455,7 +455,7 @@ export default function BookingsScreen() {
                 <ArrowLeft size={20} color={colors.textPrimary} />
               </TouchableOpacity>
               <XCircle size={22} color="#EF4444" style={{ marginRight: 6 }} />
-              <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface">Cancelled Bookings</Text>
+              <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary">Cancelled Bookings</Text>
             </View>
             <TouchableOpacity 
               onPress={() => setShowCancelledModal(false)} 

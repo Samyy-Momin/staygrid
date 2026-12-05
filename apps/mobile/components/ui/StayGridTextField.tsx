@@ -61,7 +61,7 @@ export function StayGridTextField({
         ) : null}
 
         <TextInput
-          className="flex-1 text-base text-text-primary dark:text-surface font-[Inter_400Regular]"
+          className="flex-1 text-base text-text-primary dark:text-text-primary font-[Inter_400Regular]"
           style={[
             inputStyles.native,
             {
@@ -141,7 +141,7 @@ export function StayGridTextArea({
         style={{ minHeight }}
       >
         <TextInput
-          className="w-full text-base text-text-primary dark:text-surface font-[Inter_400Regular]"
+          className="w-full text-base text-text-primary dark:text-text-primary font-[Inter_400Regular]"
           style={[
             inputStyles.textarea,
             {
@@ -206,7 +206,7 @@ export function StayGridOtpField({
         style={{ height: 56, minHeight: 56 }}
       >
         <TextInput
-          className="w-full text-center text-text-primary dark:text-surface font-[Inter_700Bold]"
+          className="w-full text-center text-text-primary dark:text-text-primary font-[Inter_700Bold]"
           style={[
             inputStyles.otp,
             {

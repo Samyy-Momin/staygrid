@@ -97,9 +97,9 @@ export default function GuestSelectionScreen() {
     <SafeAreaView className="flex-1 bg-surface dark:bg-surface">
       <View className="px-6 py-4 flex-row items-center border-b border-border dark:border-border">
         <TouchableOpacity onPress={() => router.back()} className="mr-4 p-2 -ml-2 rounded-full bg-surface dark:bg-surface">
-          <Text className="text-text-primary dark:text-surface font-[Inter_600SemiBold]">←</Text>
+          <Text className="text-text-primary dark:text-text-primary font-[Inter_600SemiBold]">←</Text>
         </TouchableOpacity>
-        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-surface">Who's coming?</Text>
+        <Text className="text-xl font-[Inter_700Bold] text-text-primary dark:text-text-primary">Who's coming?</Text>
       </View>
 
       <View className="px-6 py-6 flex-1">
@@ -110,7 +110,7 @@ export default function GuestSelectionScreen() {
           </View>
           <View>
             <Text className="text-xs font-[Inter_700Bold] text-[#0066CC] uppercase tracking-wider mb-0.5">Base capacity</Text>
-            <Text className="font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-lg">
+            <Text className="font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary text-lg">
               {farmhouse?.capacity || 15} guests included
             </Text>
           </View>
@@ -120,7 +120,7 @@ export default function GuestSelectionScreen() {
         <View className="space-y-4">
           <View className="bg-surface dark:bg-surface p-4 rounded-2xl flex-row justify-between items-center border border-border dark:border-border shadow-sm mb-3">
             <View>
-              <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-0.5">Adults</Text>
+              <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-0.5">Adults</Text>
               <Text className="text-xs text-text-muted font-[Inter_500Medium]">Ages 13+</Text>
             </View>
             <View className="flex-row items-center gap-3">
@@ -143,7 +143,7 @@ export default function GuestSelectionScreen() {
                 }}
                 className="px-3 py-1"
               >
-                <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-center">{adults}</Text>
+                <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary text-center">{adults}</Text>
               </TouchableOpacity>
               <TouchableOpacity 
                 className="w-11 h-11 rounded-full items-center justify-center bg-[#0066CC] shadow-md"
@@ -156,7 +156,7 @@ export default function GuestSelectionScreen() {
 
           <View className="bg-surface dark:bg-surface p-4 rounded-2xl flex-row justify-between items-center border border-border dark:border-border shadow-sm mb-4">
             <View>
-              <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-surface mb-0.5">Children</Text>
+              <Text className="text-base font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary mb-0.5">Children</Text>
               <Text className="text-xs text-text-muted font-[Inter_500Medium]">Ages 2-12</Text>
             </View>
             <View className="flex-row items-center gap-3">
@@ -179,7 +179,7 @@ export default function GuestSelectionScreen() {
                 }}
                 className="px-3 py-1"
               >
-                <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-surface text-center">{children}</Text>
+                <Text className="text-xl font-[Inter_800ExtraBold] text-text-primary dark:text-text-primary text-center">{children}</Text>
               </TouchableOpacity>
               <TouchableOpacity 
                 className="w-11 h-11 rounded-full items-center justify-center bg-[#0066CC] shadow-md"
@@ -193,7 +193,7 @@ export default function GuestSelectionScreen() {
           {/* Capacity Progress Meter Card */}
           <View className="bg-surface dark:bg-surface p-5 rounded-2xl border border-border dark:border-border shadow-sm mt-2">
             <View className="flex-row justify-between items-center mb-3">
-              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-surface">
+              <Text className="text-sm font-[Inter_700Bold] text-text-primary dark:text-text-primary">
                 Total {adults + children} guests
               </Text>
               <Text className={`text-xs font-[Inter_700Bold] ${(adults + children) <= (farmhouse?.capacity || 15) ? 'text-[#10B981]' : 'text-[#0066CC]'}`}>

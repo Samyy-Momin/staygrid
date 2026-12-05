@@ -9,6 +9,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import {
   AdminUpdateWebsiteDto, CreateEnquiryDto, CreatePlanDto, CreateWebsiteDto,
   RecordWebsitePaymentDto, UpdateEnquiryDto, UpdatePlanDto, WebsiteContentDto,
+  WebsiteBookingDto, WebsiteQuoteDto, WebsitePaymentDto,
 } from './dto/website.dto';
 import { WebsitesService } from './websites.service';
 
@@ -51,6 +52,12 @@ export class WebsitesController {
   @ApiOperation({ summary: 'Edit tagline, about, USPs, WhatsApp number' })
   updateContent(@Req() req: AuthedRequest, @Param('id') id: string, @Body() dto: WebsiteContentDto) {
     return this.websites.updateContent(id, dto, req.user);
+  }
+
+  @Get(':id') @Roles(Role.OWNER, Role.ADMIN)
+  @ApiOperation({ summary: 'Get website by ID for visual builder' })
+  getById(@Req() req: AuthedRequest, @Param('id') id: string) {
+    return this.websites.getById(id, req.user);
   }
 
   // ── System admin: websites & subscription ──
@@ -122,6 +129,41 @@ export class PublicSitesController {
   resolve(@Query('host') host: string, @Headers('x-sites-key') key?: string) {
     this.assertKey(key);
     return this.websites.resolvePublic(host);
+  }
+
+  @Get(':subdomain/calendar')
+  @ApiOperation({ summary: 'Per-day prices and day/night availability for a live website' })
+  calendar(@Param('subdomain') subdomain: string, @Query('from') from?: string, @Query('days') days?: string, @Headers('x-sites-key') key?: string) {
+    this.assertKey(key);
+    return this.websites.siteCalendar(subdomain, from, days ? Number(days) : undefined);
+  }
+
+  @Get(':subdomain/slots')
+  @ApiOperation({ summary: 'Real check-in times for a date' })
+  slots(@Param('subdomain') subdomain: string, @Query('date') date: string, @Query('type') type: '12H' | '24H', @Headers('x-sites-key') key?: string) {
+    this.assertKey(key);
+    return this.websites.siteSlots(subdomain, date, type);
+  }
+
+  @Post(':subdomain/quote')
+  @ApiOperation({ summary: 'Exact price for a stay (creates nothing)' })
+  quote(@Param('subdomain') subdomain: string, @Body() dto: WebsiteQuoteDto, @Headers('x-sites-key') key?: string) {
+    this.assertKey(key);
+    return this.websites.siteQuote(subdomain, dto);
+  }
+
+  @Post(':subdomain/bookings')
+  @ApiOperation({ summary: 'Guest checkout from an owner website: creates a pending booking + Razorpay order' })
+  book(@Param('subdomain') subdomain: string, @Body() dto: WebsiteBookingDto, @Headers('x-sites-key') key?: string) {
+    this.assertKey(key);
+    return this.websites.createSiteBooking(subdomain, dto);
+  }
+
+  @Post(':subdomain/bookings/verify')
+  @ApiOperation({ summary: 'Confirm a website booking after Razorpay payment (signature-checked)' })
+  verify(@Body() dto: WebsitePaymentDto, @Headers('x-sites-key') key?: string) {
+    this.assertKey(key);
+    return this.websites.verifySitePayment(dto);
   }
 
   @Post(':subdomain/enquiries')

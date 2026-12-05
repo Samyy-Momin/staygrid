@@ -74,7 +74,7 @@ export default function AppEntry() {
  resizeMode="cover" 
  />
  </View>
- <Text className="text-3xl text-text-primary dark:text-surface font-[Inter_700Bold] text-center mb-4 px-4 leading-tight">
+ <Text className="text-3xl text-text-primary dark:text-text-primary font-[Inter_700Bold] text-center mb-4 px-4 leading-tight">
  Find your best farmhouse to stay
  </Text>
  <Text className="text-base text-text-muted dark:text-text-muted text-center px-6 font-[Inter_400Regular] leading-relaxed">
@@ -101,7 +101,7 @@ export default function AppEntry() {
  <View className="w-32 h-32 rounded-full mb-6 shadow-sm overflow-hidden bg-black items-center justify-center">
  <Image source={require('../assets/staygrid-logo.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
  </View>
- <Text className="text-3xl text-text-primary dark:text-surface font-[Inter_700Bold] text-center mb-3">
+ <Text className="text-3xl text-text-primary dark:text-text-primary font-[Inter_700Bold] text-center mb-3">
  StayGrid
  </Text>
  <Text className="text-base text-text-muted dark:text-text-muted text-center px-4 font-[Inter_400Regular]">
@@ -121,7 +121,7 @@ export default function AppEntry() {
   className="w-full bg-surface dark:bg-surface rounded-xl py-4 items-center border border-border dark:border-border"
   onPress={() => router.push("/auth/login")}
   >
-  <Text className="text-text-primary dark:text-surface text-lg font-[Inter_600SemiBold]">Already a user? Please Login</Text>
+  <Text className="text-text-primary dark:text-text-primary text-lg font-[Inter_600SemiBold]">Already a user? Please Login</Text>
   </TouchableOpacity>
  </View>
  </SafeAreaView>
